@@ -29,6 +29,7 @@ public final class Export {
   record Decision(Observation observation, List<Action> legal, String origin) {}
   private static final ObservationWriter WRITER = new ObservationWriter();
   private static final ObservationArena ARENA = new ObservationArena(4096);
+  private static boolean allDecisions;
 
   public static void main(String[] args) throws Exception {
     if (args.length == 1 && args[0].equals("--schema")) {
@@ -46,6 +47,7 @@ public final class Export {
           request.legal(), "one.json/" + entry.getKey()));
     }
     int rounds = args.length > 3 ? Integer.parseInt(args[3]) : 3;
+    allDecisions = args.length > 5 && args[5].equals("all");
     List<Decision> edges = new ArrayList<>();
     if (args.length > 4) {
       JsonObject extra = JsonParser.parseString(Files.readString(Path.of(args[4]))).getAsJsonObject();
@@ -61,9 +63,10 @@ public final class Export {
       PrismNetwork bf16 = PrismNetwork.load(Path.of(args[0]), bf16Owner);
       dump(output.resolve("recorded.npz"), decisions, network, bf16);
       if (!edges.isEmpty()) dump(output.resolve("edges.npz"), edges, network, bf16);
-      for (int start = 0, batch = 0; start < played.size(); start += 6, batch++) {
+      int batchSize = allDecisions ? 16 : 6;
+      for (int start = 0, batch = 0; start < played.size(); start += batchSize, batch++) {
         dump(output.resolve(String.format("engine-%02d.npz", batch)),
-            played.subList(start, Math.min(start + 6, played.size())), network, bf16);
+            played.subList(start, Math.min(start + batchSize, played.size())), network, bf16);
       }
     }
     System.out.printf("exported %d decisions from recorded requests and %d seeded rounds%n",
@@ -72,6 +75,7 @@ public final class Export {
 
   private static Decision capture(PublicObservation observation, EngineDecisionKind kind,
       List<Action> legal, String origin) {
+    if (legal.isEmpty()) throw new IllegalArgumentException("no legal action: " + origin);
     List<Action> copy = List.copyOf(legal);
     int base = WRITER.capture(observation, kind, copy, ARENA);
     // ObservationArena can grow. Give each captured decision its own immutable words.
@@ -88,14 +92,16 @@ public final class Export {
       HeuristicPlayer[] seats = {new HeuristicPlayer(), new HeuristicPlayer(), new HeuristicPlayer(), new HeuristicPlayer()};
       GameStepResult step = engine.stepHanchan();
       int point = 0;
-      while (step instanceof GameStepResult.AwaitingDecisions awaiting) {
+      while (step instanceof GameStepResult.AwaitingDecisions || (allDecisions && step instanceof GameStepResult.RoundSettled)) {
+        if (step instanceof GameStepResult.RoundSettled) { step = engine.stepHanchan(); continue; }
+        GameStepResult.AwaitingDecisions awaiting = (GameStepResult.AwaitingDecisions) step;
         List<EngineDecisionSelection> actions = new ArrayList<>();
         for (EngineDecisionPoint decision : awaiting.decisions()) {
           List<Action> legal = decision.legalActions();
           String signature = decision.kind() + "/" + legal.stream().map(a -> a.type().toString()).distinct().sorted().toList();
           int events = engine.observation(decision.player()).events().size();
           boolean novel = seen.add(signature);
-          if (novel || (point % 37 == 0 && legal.size() > 1)) {
+          if (allDecisions || novel || (point % 37 == 0 && legal.size() > 1)) {
             selected.add(capture(engine.observation(decision.player()), decision.kind(), legal,
                 "seed=" + (760 + game) + "/point=" + point + "/events=" + events));
           }
@@ -105,7 +111,8 @@ public final class Export {
         }
         step = engine.commitDecisions(actions);
       }
-      System.out.printf("seed %d played one round, %d decisions, sampled %d total%n", 760 + game, point, selected.size());
+      System.out.printf("seed %d played %s, %d decisions, sampled %d total%n", 760 + game,
+          allDecisions ? "one hanchan" : "one round", point, selected.size());
     }
     return selected;
   }
@@ -121,6 +128,8 @@ public final class Export {
     InputWriter writer = new InputWriter();
     for (int r = 0; r < decisions.size(); r++) tokenizer.write(decisions.get(r).observation(), writer.bind(host, r));
     try (NDManager scope = network.newScope(); var mode = network.inference(); Npz npz = new Npz(file)) {
+      StateExport.write(npz, scope, decisions.stream().map(Decision::observation).toList());
+      if (!allDecisions) StateExport.writeScores(npz, scope, decisions.stream().map(Decision::observation).toList());
       NetworkInputs inputs = NetworkInputs.of(scope, network.newUploads(), host);
       BatchIndex index = inputs.index(Pass.inference(Precision.FLOAT32));
       for (Tensor tensor : Tensor.values()) {

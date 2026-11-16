@@ -18,6 +18,9 @@ public record MjaiRequest(PublicObservation observation, List<Action> legal) {
     JsonArray events = new JsonArray();
     for (var event : request.getAsJsonArray("events")) events.add(event.toString());
     state.apply(events);
+    // Optional raw engine fact for testing same-cycle and persistent furiten.
+    if (request.has("temporary_furiten") && request.get("temporary_furiten").getAsBoolean())
+      state.round().state().enterTemporaryFuriten(state.round().selfSeat());
     List<Action> legal = new ArrayList<>();
     if (!request.has("legal")) {
       ActionGenerator generator = new ActionGenerator();

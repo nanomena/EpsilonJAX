@@ -1,0 +1,206 @@
+{
+  "backend": "cpu",
+  "decisions": 3017,
+  "strata": {
+    "TURN": {
+      "decisions": 2382,
+      "integer_elements": 42029402,
+      "integer_equal": 42029402,
+      "exact_elements": 1981824,
+      "exact_equal": 1981051,
+      "max_exact_abs": 9.5367431640625e-07,
+      "max_exact_rel": 1.1141054552062203e-07,
+      "max_score_abs": 9.5367431640625e-06,
+      "argmax_equal": 2382,
+      "near_ties": 1589,
+      "near_tie_disagreements": 0,
+      "other_disagreements": 0
+    },
+    "RESPONSE": {
+      "decisions": 601,
+      "integer_elements": 10759023,
+      "integer_equal": 10759023,
+      "exact_elements": 500032,
+      "exact_equal": 499897,
+      "max_exact_abs": 4.76837158203125e-07,
+      "max_exact_rel": 1.0950984597549673e-07,
+      "max_score_abs": 3.8743019104003906e-07,
+      "argmax_equal": 601,
+      "near_ties": 57,
+      "near_tie_disagreements": 0,
+      "other_disagreements": 0
+    },
+    "POST_CALL_DAHAI": {
+      "decisions": 33,
+      "integer_elements": 525649,
+      "integer_equal": 525649,
+      "exact_elements": 27456,
+      "exact_equal": 27442,
+      "max_exact_abs": 1.1920928955078125e-07,
+      "max_exact_rel": 1.001758687551866e-07,
+      "max_score_abs": 6.426125764846802e-08,
+      "argmax_equal": 33,
+      "near_ties": 17,
+      "near_tie_disagreements": 0,
+      "other_disagreements": 0
+    },
+    "CHANKAN": {
+      "decisions": 1,
+      "integer_elements": 11835,
+      "integer_equal": 11835,
+      "exact_elements": 832,
+      "exact_equal": 832,
+      "max_exact_abs": 0.0,
+      "max_exact_rel": 0.0,
+      "max_score_abs": 0.0,
+      "argmax_equal": 1,
+      "near_ties": 0,
+      "near_tie_disagreements": 0,
+      "other_disagreements": 0
+    }
+  },
+  "tensors": {
+    "ACTION_COLUMN": {
+      "elements": 579264,
+      "equal": 579264,
+      "max_abs": 0.0,
+      "max_rel": 0.0
+    },
+    "ACTION_EXACT": {
+      "elements": 965440,
+      "equal": 965260,
+      "max_abs": 9.5367431640625e-07,
+      "max_rel": 1.0936631733971245e-07
+    },
+    "DISCARD_EXACT": {
+      "elements": 1544704,
+      "equal": 1543962,
+      "max_abs": 9.5367431640625e-07,
+      "max_rel": 1.1141054552062203e-07
+    },
+    "EVENT_CATEGORY": {
+      "elements": 4634112,
+      "equal": 4634112,
+      "max_abs": 0.0,
+      "max_rel": 0.0
+    },
+    "EVENT_SCALAR": {
+      "elements": 386176,
+      "equal": 386176,
+      "max_abs": 0.0,
+      "max_rel": 0.0
+    },
+    "RELATION": {
+      "elements": 4534551,
+      "equal": 4534551,
+      "max_abs": 0.0,
+      "max_rel": 0.0
+    },
+    "ROUND_CATEGORY": {
+      "elements": 63357,
+      "equal": 63357,
+      "max_abs": 0.0,
+      "max_rel": 0.0
+    },
+    "ROUND_SCALAR": {
+      "elements": 3017,
+      "equal": 3017,
+      "max_abs": 0.0,
+      "max_rel": 0.0
+    },
+    "ROW_COLUMN": {
+      "elements": 21119,
+      "equal": 21119,
+      "max_abs": 0.0,
+      "max_rel": 0.0
+    },
+    "SEAT_CATEGORY": {
+      "elements": 253428,
+      "equal": 253428,
+      "max_abs": 0.0,
+      "max_rel": 0.0
+    },
+    "SEAT_SCALAR": {
+      "elements": 24136,
+      "equal": 24136,
+      "max_abs": 0.0,
+      "max_rel": 0.0
+    },
+    "TILE_CATEGORY": {
+      "elements": 1846404,
+      "equal": 1846404,
+      "max_abs": 0.0,
+      "max_rel": 0.0
+    },
+    "TRANSITION_CATEGORY": {
+      "elements": 3475584,
+      "equal": 3475584,
+      "max_abs": 0.0,
+      "max_rel": 0.0
+    },
+    "TRANSITION_CODE": {
+      "elements": 7530432,
+      "equal": 7530432,
+      "max_abs": 0.0,
+      "max_rel": 0.0
+    },
+    "TRANSITION_SCALAR": {
+      "elements": 1158528,
+      "equal": 1158528,
+      "max_abs": 0.0,
+      "max_rel": 0.0
+    },
+    "RELATION_CODES": {
+      "elements": 30387658,
+      "equal": 30387658,
+      "max_abs": 0.0,
+      "max_rel": 0.0
+    }
+  },
+  "failures": [],
+  "coverage": {
+    "max_events": 101,
+    "max_transitions": 43,
+    "max_honba": 19,
+    "max_kyotaku": 17,
+    "action_0": 2415,
+    "action_10": 2,
+    "action_6": 102,
+    "action_7": 32,
+    "action_4": 6,
+    "action_8": 25,
+    "action_9": 602,
+    "action_2": 238,
+    "action_5": 5,
+    "action_1": 360,
+    "action_3": 15,
+    "late_round": 358
+  },
+  "scoring_probes": {
+    "fixture": "tests/fixtures/state/edges.npz",
+    "wait_hands": 589,
+    "configured_method_stance_red_results": 1762,
+    "base_han_fu_equal": 1762
+  },
+  "provenance": {
+    "source_commit": "6a3698f",
+    "phase1_commit": "1007606",
+    "seeded_hanchans": [
+      760,
+      761,
+      762,
+      763
+    ],
+    "engine_decisions": 2974,
+    "player": "four original HeuristicPlayer seats",
+    "precision": "Java CPU FLOAT32 / JAX CPU FLOAT32",
+    "near_tie_gap": 0.002,
+    "fixtures": {
+      "tests/fixtures/edges.npz": "b270ea57ceeb2ee4944e8b489c7d7341d635bcd4e5c06ac4cb976e7018cd2d48",
+      "tests/fixtures/engine-00.npz": "033f51f4a42415340c9c313ab9b6fde7e9d5cb8f37fd3389edcda4935c52a33d",
+      "tests/fixtures/engine-01.npz": "ba1537258fb88d8e82cc89407fa571be9360d4d10aec079ebaaa3489d1965ef0",
+      "tests/fixtures/recorded.npz": "f9bece9da5e924b26d33929887f574ab38c893d1bf4c7ab668b9f41195954743",
+      "tests/fixtures/state/edges.npz": "b957c62e3ca141e02b2a70f7d37625e38b28f12ad7a223cfed12037dc511e96e"
+    }
+  }
+}

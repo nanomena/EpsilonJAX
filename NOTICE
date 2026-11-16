@@ -30,7 +30,27 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Phase 2 dependency tracking
-ShantenNumber is LGPL-3.0 and Nyanten is MIT. Their code and tables have
-not been incorporated into the Python package in phase 1. The external Java
-reference jar uses these components and retains its own third-party notices.
+Phase 2 hand-shape data and derived algorithms
+
+epsilonjax/data/hand-shape-v4.bin is an UNMODIFIED copy of
+epsilon-common/src/main/resources/calculate/hand-shape-v4.bin from
+KoutaChan/Epsilon, revision 6a3698f. The EpsilonJAX table reader, gathers,
+decomposition scorer and feature port were modified on 2026-11-16.
+The upstream source revision and resource path identify the exact source;
+the table's original CRC32 is checked by epsilonjax/shape.py.
+
+Epsilon's hand-shape implementation and generated table derive from:
+- Shanten Number by tomohxx, GNU LGPL version 3:
+  https://github.com/tomohxx/shanten-number
+  The complete LGPL-3 text is in LICENSES/ShantenNumber-LGPL-3.0.txt;
+  the accompanying GPL-3 text is in LICENSE. Preserve those notices and
+  provide corresponding source when redistributing covered derivatives.
+- Nyanten by Cryolite, MIT (copyright (c) 2024 Cryolite):
+  https://github.com/Cryolite/nyanten
+  The complete upstream license and exception list are in LICENSES/Nyanten.md.
+  No Nyanten GPL test sources are included in EpsilonJAX.
+
+Source provenance: https://github.com/KoutaChan/Epsilon/tree/6a3698f
+The standalone port is distributed under GPL-3.0-only; this does not remove
+the above third-party notices or license texts. The model weights retain
+their separate MIT license above. No evaluator or private engine code is used.

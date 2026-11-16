@@ -2,7 +2,7 @@
 
 Unofficial JAX port of Epsilon-Prism (KoutaChan/Epsilon, commit 6a3698f), GPL-3.0; Epsilon-Prism v760 weights © KoutaChan, MIT
 
-Phase 1 implements tensor-driven inference for the released v760 model. The Python runtime dependencies are JAX and NumPy. Java supplies the game-state features and the reference outputs in the committed fixtures. The full GPL-3.0 text is in LICENSE. NOTICE contains the upstream weights copyright and full MIT text, plus the phase 2 third-party tracking notes.
+The standalone policy implements game-state features and inference for the released v760 model. Runtime dependencies are JAX and NumPy, with the hand-shape table shipped in the package. Java is used only for independent fixture generation. The full GPL-3.0 text is in LICENSE; NOTICE and LICENSES preserve the upstream weights, ShantenNumber and Nyanten notices.
 
 ## Install and run
 
@@ -64,7 +64,7 @@ The network embeds the four token kinds, applies two pre-RMSNorm relation-attent
   --inputs /path/to/epsilon-port --output .cache/regenerated --rounds 3
 ```
 
-The script compiles the two small Java files with the unmodified release jar on the classpath and checks its SHA-256. `tools/setup_java.sh` installs a pinned Temurin JDK 21, CPU libtorch 2.11.0 and the author's DJL JNI into ignored `.cache/`. Downloads have pinned checksums. The JNI is compiled from KoutaChan/djl-rocm commit `44249bdaf5b4b223508abe49035fb1b92e9f3b4b`, the 0.40.4 version available when the jar was built. The CPU build uses `nice -n 19`, two compilation jobs and `-O1`. Linux x86-64, curl, tar, unzip, CMake and a C++ compiler are required by this bootstrap.
+The script compiles the Java export helpers with the unmodified release jar on the classpath and checks its SHA-256. `tools/setup_java.sh` installs a pinned Temurin JDK 21, CPU libtorch 2.11.0 and the author's DJL JNI into ignored `.cache/`. Downloads have pinned checksums. The JNI is compiled from KoutaChan/djl-rocm commit `44249bdaf5b4b223508abe49035fb1b92e9f3b4b`, the 0.40.4 version available when the jar was built. The CPU build uses `nice -n 19`, two compilation jobs and `-O1`. Linux x86-64, curl, tar, unzip, CMake and a C++ compiler are required by this bootstrap.
 
 The exporter replays every request in `one.json` through the jar's `MjaiRoundState`. Its eight entries become eight decisions. Reach expands at its original position using the jar's riichi-discard generator. For extra gameplay, it constructs three `GameEngine` instances with wall seeds 760, 761 and 762 and four jar `HeuristicPlayer` seats each. It advances the first round of each game through `stepHanchan` and `commitDecisions`. These rounds contain 85, 70 and 61 decisions. Sampling retains new decision-kind/action-type signatures and nontrivial decisions at positions divisible by 37, producing 12 additional decisions. Four controlled MJAI cases in `tools/java/edge_requests.json` supply nine-terminals abort, concealed kan, added kan and ron contexts. The jar's `ActionGenerator` generates their complete legal lists.
 
@@ -94,8 +94,33 @@ The overall fp32 maximum is **1.90734863e-6**, below the required 1e-4. Chosen a
 
 The supplemental bf16 CPU comparison has max absolute delta s **0.0176506042** and chosen agreement **24/24**, using a 2e-2 tolerance. The largest error occurs in the nine-terminals case, whose score is about -7.9. This is a CPU rounding check against Java's BF16 mode. The phase 1 fp32 acceptance test always uses the 1e-4 tolerance.
 
-## Phase 2 interface
+## State-to-action interface
 
-The feature implementation can produce the dense input pytree directly or first build the packed HostBatch-equivalent arrays and call `from_host`. It must reproduce the v760 categorical IDs, namespace offsets, suit canonicalization, scalar scaling and bf16 input quantization. It also supplies the seven-segment relation words, 39-key transition codes, eight DISCARD_EXACT features, ten ACTION_EXACT features, legal-action order, representative twins, bases and p0. These are observable contracts in the fixtures and the lossless adapter.
+The [versioned state schema](notes/state-schema.md) defines a complete per-seat decision using fixed-shape arrays: round facts, scores, concealed hand and drawn tile, melds, the entire public event ring, and a padded legal-action list in engine order. Engines supply rule facts, not precomputed neural features or win settlements.
 
-Game state needs the current round's public event history, exact per-seat safety facts and the same legal-action ordering. Feature work includes hand-shape/ukeire analysis, closed-form hit probabilities, visible-tile counts, score ladders, settlement projections and wait yaku/fu scoring. A batched scorer or a CPU callback can supply the exact features before entering this network. The committed fixtures provide integer/byte and exact-float reference inputs for that work. ShantenNumber's LGPL-3.0 and Nyanten's MIT notices must accompany the corresponding phase 2 pieces when added. Further validation needs chankan and long-event cases and broader game-state coverage.
+```python
+from epsilonjax.state import validate
+from epsilonjax.policy import decide
+
+state = validate(engine_adapter_state)
+policy = jax.jit(decide, static_argnames=('transitions', 'bf16'))
+result = policy(params, state, transitions=192)
+print(result.chosen, result.engine_action)
+# Stack states with identical capacities and apply jax.vmap for batches.
+```
+
+`tokenize` also exposes the intermediate dense row for inspection. Tokens, ages, links, suit canonicalization, safety, shanten/ukeire, hit probabilities, ScoreLadder, utility, all exact features, 39-key transition codes, twins, bases, p0, yaku/fu scoring and selection run on device. The local fp64 contexts reproduce Java's explicit double arithmetic for hit probabilities and p0; the network remains fp32. There is no scoring callback or NumPy fallback. Host work is validation and one-time table/weight loading. No evaluator or private code is required.
+
+Regenerate a large independent corpus and run state-driven parity:
+
+```sh
+nice -n 19 .venv/bin/python tools/regenerate_fixtures.py \
+  --all-decisions --rounds 4 --output .cache/phase2-full
+nice -n 19 .venv/bin/python tools/regenerate_fixtures.py \
+  --phase2-edges --rounds 0 --output .cache/phase2-edges
+nice -n 19 .venv/bin/python tools/check_state_parity.py \
+  --fixtures .cache/phase2-full --additional-fixtures .cache/phase2-edges \
+  --transitions 64 --output .cache/phase2-parity.json
+```
+
+The large corpus plays complete seeded hanchans with the jar's own engine and four HeuristicPlayer seats, exporting every decision. It is not a distributional strength evaluation of the learned policy. The committed subset is small; `tests/fixtures/state/edges.npz` adds rare branches and independent wait-scoring probes. State tests check all integer and scalar fields, every relation/transition code, exact-feature relative error <= 1e-6, and chosen-action agreement with Java gaps below 2e-3 counted separately. See [phase-2 validation](notes/phase2-parity.md) for counts, coverage and source mapping.

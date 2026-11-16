@@ -9,6 +9,7 @@ description = "Unofficial JAX inference port of Epsilon-Prism v760"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "GPL-3.0-only"
+license-files = ["LICENSE", "NOTICE", "LICENSES/*"]
 dependencies = ["jax>=0.4.30", "numpy>=1.26"]
 
 [project.optional-dependencies]
@@ -16,6 +17,9 @@ test = ["pytest>=8"]
 
 [tool.setuptools.packages.find]
 include = ["epsilonjax*"]
+
+[tool.setuptools.package-data]
+epsilonjax = ["data/*.bin"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

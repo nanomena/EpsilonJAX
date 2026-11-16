@@ -5,6 +5,17 @@
 import jax.numpy as jnp
 
 
+def tile_relations():
+    """MahjongTileRelation.java's 23 physical/canonical tile-pair classes."""
+    q, k = jnp.arange(34)[:, None], jnp.arange(34)[None, :]
+    delta = k-q
+    return jnp.where(q==k,0,jnp.where((q<27)&(k<27),
+        jnp.where(q//9==k//9,jnp.where(delta<0,delta+9,delta+8),
+                  jnp.where(q%9==k%9,17,18)),
+        jnp.where((q<27)|(k<27),22,jnp.where((q<31)&(k<31),19,
+                  jnp.where((q>=31)&(k>=31),20,21)))))
+
+
 def codes(attributes, tile_relations):
     """One row [S,9] -> [S,S,2] signed int16. Supports jit and external vmap."""
     attributes = jnp.asarray(attributes, jnp.int32)
