@@ -1,0 +1,81 @@
+{
+  "batch": 32,
+  "transitions": 192,
+  "stage": "ladder",
+  "adaptive": false,
+  "jax": "0.11.0",
+  "lower_seconds": 0.09933666000142694,
+  "compiled": false,
+  "cost": {
+    "flops": 226115.0,
+    "bytes accessed": 3123405.0,
+    "utilization0{}": 331.4666748046875,
+    "utilization1{}": 133.0,
+    "bytes accessed0{}": 766756.0,
+    "bytes accessed1{}": 763253.0,
+    "bytes accessedout{}": 1423176.0,
+    "bytes accessed2{}": 170220.0,
+    "utilization2{}": 26.0
+  },
+  "per_decision": {
+    "flops": 7066.09375,
+    "bytes accessed": 97606.40625,
+    "utilization0{}": 10.358333587646484,
+    "utilization1{}": 4.15625,
+    "bytes accessed0{}": 23961.125,
+    "bytes accessed1{}": 23851.65625,
+    "bytes accessedout{}": 44474.25,
+    "bytes accessed2{}": 5319.375,
+    "utilization2{}": 0.8125
+  },
+  "stablehlo_characters": 34633,
+  "ops": {
+    "stablehlo.while": 0,
+    "stablehlo.gather": 16,
+    "stablehlo.scatter": 2,
+    "stablehlo.case": 0
+  },
+  "largest_tensors": [
+    [
+      "tensor<32x3x5x12xi32>",
+      23040
+    ],
+    [
+      "tensor<32x3x5x12xi1>",
+      5760
+    ],
+    [
+      "tensor<32x4x5xi32>",
+      2560
+    ],
+    [
+      "tensor<32x15xi32>",
+      1920
+    ],
+    [
+      "tensor<32x3x5xi32>",
+      1920
+    ],
+    [
+      "tensor<32x3x5x1xi32>",
+      1920
+    ],
+    [
+      "tensor<3x5x12xi32>",
+      720
+    ],
+    [
+      "tensor<32x4xi32>",
+      512
+    ],
+    [
+      "tensor<32x3x5xi1>",
+      480
+    ],
+    [
+      "tensor<32x3x5x1xi1>",
+      480
+    ]
+  ],
+  "batched_lookup_tensors": []
+}

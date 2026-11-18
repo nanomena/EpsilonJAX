@@ -1,5 +1,6 @@
 # Ports Observation, EventTable, TileCounts and SuitCanonicalizer, Epsilon 6a3698f.
 # Modified 2026-11-16 by EpsilonJAX contributors. GPL-3.0-only.
+# Packed exact-feature optimization: 2026-11-18, EpsilonJAX contributors.
 """Engine-neutral fixed-shape state and public-history derivation.
 
 See notes/state-schema.md for the versioned wire contract. Seats are relative
@@ -9,6 +10,7 @@ to the observer; tile IDs are physical m/p/s/honor, never canonicalized by engin
 import jax
 import jax.numpy as jnp
 import numpy as np
+from functools import partial
 
 from .scoring import meld_counts
 
@@ -87,6 +89,7 @@ def dora_from(t):
     )
 
 
+@partial(jax.named_call, name='epsilon_history')
 def history(s):
     """Decode ring, counts, safety, links, suit permutation. Pure JAX."""
     ev = s["events"][

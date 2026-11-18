@@ -1,18 +1,21 @@
 # Ports Tokenizer, InputSchema and InputWriter, Epsilon 6a3698f.
 # Modified 2026-11-16 by EpsilonJAX contributors. GPL-3.0-only.
+# Packed exact-feature optimization: 2026-11-18, EpsilonJAX contributors.
 """Engine-neutral state -> static network row. Pure JAX, jit/vmap compatible."""
 
 import jax
 import jax.numpy as jnp
 
 from . import actions, features, relations, scoring, shape, state as st
+from .batching import guarded
 
 
 def bf16(x):
     return jnp.asarray(x, jnp.float32).astype(jnp.bfloat16).astype(jnp.float32)
 
 
-def _transition(s, h, chosen, call_discard, valid):
+def _transition(s, h, chosen, call_discard, valid, tables=None):
+    tables = scoring.shared_tables() if tables is None else tables
     kind = chosen[0]
     is_call = (kind == 1) | (kind == 2)
     is_discard = (kind == 0) | (kind == 6)
@@ -40,7 +43,7 @@ def _transition(s, h, chosen, call_discard, valid):
     menzen = jnp.all((m[:, 0] < 0) | (m[:, 0] == 3))
     dora = jnp.sum((c + fixed) * h["dora"]) + owned_red.sum()
     d, ukeire, waits, live, hits = shape.analyze(
-        c, jnp.sum(m[:, 0] >= 0), fixed, h["unseen"]
+        c, jnp.sum(m[:, 0] >= 0), fixed, h["unseen"], tables[0]
     )
     ukeire = ukeire & ~terminal
     waits = waits & ~terminal
@@ -70,22 +73,14 @@ def _transition(s, h, chosen, call_discard, valid):
     stance = (transition_riichi != 0).astype(jnp.int32)
 
     def score_wait(tile):
-        return jax.lax.cond(
-            waits[tile],
-            lambda: scoring.score_completed(
-                c + (jnp.arange(34) == tile),
-                m,
-                tile,
-                h["dora"],
-                owned_red,
-                27 + (-s["round"][st.DEALER]) % 4,
-                27 + s["round"][st.KYOKU] // 4,
-                transition_riichi,
-            ),
-            lambda: jnp.zeros((2, 2, 2, 4), jnp.int32),
-        )
+        return guarded(waits[tile],
+            lambda c, m, tile, dora, red, wind, round_wind, riichi, lookup: scoring.score_completed(
+                c + (jnp.arange(34) == tile), m, tile, dora, red, wind, round_wind, riichi, tables=lookup),
+            jnp.zeros((2, 2, 2, 4), jnp.int32), c, m, tile, h['dora'], owned_red,
+            27 + (-s['round'][st.DEALER]) % 4, 27 + s['round'][st.KYOKU] // 4,
+            transition_riichi, tables[1])
 
-    scores = jax.lax.map(score_wait, jnp.arange(34))
+    scores = jax.vmap(score_wait)(jnp.arange(34))
     block = (furiten == 1) | (furiten == 3)
 
     def project():
@@ -102,11 +97,9 @@ def _transition(s, h, chosen, call_discard, valid):
     live_yaku = jnp.sum(
         (scores[:, 0, :, 0, 0] > 0) * h["unseen"][:, None] * waits[:, None], 0
     )
-    win_exact, win_category = jax.lax.cond(
-        (kind == 7) | (kind == 8),
-        lambda: features.win_facts(s, h, kind),
-        lambda: (jnp.zeros(10), jnp.zeros(4, jnp.int32)),
-    )
+    win_exact, win_category = guarded((kind == 7) | (kind == 8),
+        lambda state, history, kind, lookup: features.win_facts(state, history, kind, tables=lookup),
+        (jnp.zeros(10), jnp.zeros(4, jnp.int32)), s, h, kind, tables[1])
 
     def canon(tile):
         return st.canonical_tile(h, tile)
@@ -172,13 +165,14 @@ def tokenize(s, *, transitions=192):
     homogeneous buckets. Full public history is required; it is never truncated.
     """
     s = jax.tree.map(jnp.asarray, s)
+    tables = scoring.shared_tables()
     h = st.history(s)
     r = s["round"]
     p = h["physical"]
     n_events = len(s["events"])
     fixed = scoring.meld_counts(s["melds"][0]).sum(0)
     current_d, current_u, current_w, _, _ = shape.analyze(
-        s["hand"], jnp.sum(s["melds"][0, :, 0] >= 0), fixed, h["unseen"]
+        s["hand"], jnp.sum(s["melds"][0, :, 0] >= 0), fixed, h["unseen"], tables[0]
     )
     thirteen = s["hand"].sum() + 3 * jnp.sum(s["melds"][0, :, 0] >= 0) == 13
     current_u &= thirteen
@@ -326,8 +320,9 @@ def tokenize(s, *, transitions=192):
         jnp.int32(0),
     )
     outputs = jax.lax.map(
-        lambda args: jax.lax.cond(args[2], lambda: _transition(s, h, *args), empty),
+        lambda args: guarded(args[2], _transition, empty(), s, h, *args, tables),
         (s["legal"][layout["action"]], layout["call_discard"], layout["mask"]),
+        batch_size=8,
     )
     cat, scalar, code, exact, delta, win, shanten, live = outputs
     first = layout["columns"][:, 1]

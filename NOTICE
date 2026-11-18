@@ -1,6 +1,10 @@
 Unofficial JAX port of Epsilon-Prism (KoutaChan/Epsilon, commit 6a3698f), GPL-3.0; Epsilon-Prism v760 weights © KoutaChan, MIT
 
 Port modifications copyright (c) 2026 EpsilonJAX contributors.
+The 2026-11-18 packed conditional batching implementation follows the
+GPL-3.0-only AlphaJongJAX batching.guarded design at revision 4f6fd3c
+(alphajongjax/batching.py), adapted to exact Epsilon transition/scoring jobs.
+No AlphaJong lookup tables, heuristic features or policy values are imported.
 The Python port and Java export tools are distributed under GPL-3.0-only.
 The weights are loaded externally. Their upstream license follows.
 

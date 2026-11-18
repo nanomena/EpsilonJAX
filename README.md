@@ -10,8 +10,8 @@ The standalone policy implements game-state features and inference for the relea
 uv venv --python 3.12 .venv
 uv pip install --python .venv/bin/python -e '.[test]'
 JAX_PLATFORMS=cpu OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
-  nice -n 19 .venv/bin/python -m pytest -q -s
-.venv/bin/python tools/check_parity.py
+  nice -n 19 .venv/bin/python -m pytest tests/test_optimization.py -q
+JAX_PLATFORMS=cuda .venv/bin/python tools/check_parity.py  # cluster qualification
 ```
 
 Tests default to the supplied `/var/tmp/epsilon-port/model/epsilon-prism-v760/m0/weights.bin`. Set `EPSILONJAX_WEIGHTS` to use another location. The reporting script accepts `--weights`. Weights and downloaded dependencies live outside the tracked source tree.
@@ -23,7 +23,7 @@ from epsilonjax.batch import from_host
 from epsilonjax.model import forward
 from epsilonjax.weights import load
 
-params = load('/path/to/epsilon-prism-v760')
+params = jax.device_put(load('/path/to/epsilon-prism-v760'))
 with np.load('tests/fixtures/recorded.npz', allow_pickle=False) as fixture:
     batch = from_host(fixture, events=112, transitions=32, actions=32)
 infer = jax.jit(forward, static_argnames=('bf16',))
@@ -32,6 +32,77 @@ print(output.scores, output.chosen)
 ```
 
 `load` accepts the policy directory, its `m0` directory, or `weights.bin`. It validates all 84 saved tensor names and shapes and the 1,939,604-parameter total. The returned nested pytree has 66 inference tensors and 1,766,610 parameters. ReadingHeads and OutcomeHeads are validated while reading the stream. The returned pytree contains the seven inference blocks. A sibling `model.json`, when present, must match the v760 architecture and schema fingerprints.
+
+## Packed exact features and adaptive transition capacity (2026-11-18)
+
+The engine adapter should call `policy.decide_batch(params, states, active=mask)`
+inside its fixed row bucket. It measures `actions.layout`'s real transition count,
+takes the maximum over actual rows and uses **one scalar switch outside vmap**
+to select 32/64/128/192/352 transitions. A vmapped switch would execute every
+capacity branch. All branches return the same action-shaped `Decision`, now
+including `transition_count` and `transition_capacity`; callers must fail if the
+count is empty or exceeds capacity. `decide(..., transitions=N)` remains the
+fixed-capacity diagnostic entrance, with the same metadata. Buckets are static
+configuration; the final bucket must cover 11 slots per legal row. The default
+352 = 32 legal rows times at most 11 physical post-call discards, so an observed
+corpus maximum never silently truncates a valid decision.
+
+Read-only audit of the retained Java `phase2-full` corpus: **2,986 decisions**,
+mean **10.1685**, p99 **19**, max **39**; **2,983** fit 32 and **3** need 64.
+The 59 committed decisions, including constructed edges, have max **43**.
+These are existing engine fixtures, not a new game run or learned-policy
+occupancy claim. `tools/transition_capacity.py FIXTURES --output report.json`
+reproduces the count audit using only retained arrays. Native play reports its
+own exact histogram through the consuming driver.
+
+Transition features run in blocks of **8**. Actual waiting-tile scores are
+packed into fixed jobs, with spill handled by a device loop. This replaces
+the serial 34-tile scoring map, and never drops a waiting tile. The
+`batching.guarded` custom-vmap rule follows AlphaJongJAX 4f6fd3c: table operands
+remain unbatched, only small results are scattered. The existing per-suit
+shanten/decomposition tables and CRC remain unchanged. Shared jitted lookups
+and scoring kernels reuse those table arguments. Hit chances use exact integer
+polynomials and local fp64 division; ScoreLadder compares closed-form winner
+gains/loser payments instead of 15 Python-shaped settlement branches. Suit
+decomposition gathers, triplet masks and ittsu tests are vector operations.
+Yaku, fu, scoring candidate order, action twins and policy coefficients are
+unchanged.
+
+Permitted local proxy, same JAX 0.11.0, B32, single CPU core, nice 19:
+
+| Proxy | f3ff6e5, T192 | Optimized common T32 branch |
+|---|---:|---:|
+| Static FLOPs / decision | 435,867,584 | 279,095,488 |
+| Static bytes accessed / decision | 254,387,040 | 370,396,352 |
+| Largest individual tensor, whole batch | 122,683,392 bytes | 39,845,888 bytes |
+| Batched immutable lookup payloads | e.g. `[32,1953125]`, `[32,23533,19]` | none |
+| ScoreLadder FLOPs / decision | 18,046 | 7,066 |
+| ScoreLadder bytes / decision | 274,783 | 97,606 |
+
+See `reports/optimization-summary.json` and the component reports. Lowering is
+not compilation. The common branch has lower FLOPs and smaller individual
+tensors but **higher static byte traffic** after vectorization. Cost analysis
+does not model dynamic active-job counts, loop trips, launch overhead, fusion
+or allocation reuse. The largest tensor is not compiled peak temporary memory;
+the full adaptive graph also contains the larger, rarely needed T352 branch.
+No GPU speedup or full-network parity is claimed from this proxy.
+
+```sh
+JAX_PLATFORMS=cpu OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
+  nice -n 19 .venv/bin/python tools/lowered_cost.py \
+  --batch 32 --transitions 32 --output /tmp/epsilon-cost.json
+# --stage shape|scoring|ladder isolates features; --adaptive lowers all buckets.
+```
+
+The seven new tests use hand-written hands, exact hit fractions, packed-job
+spill/padding, a scalar-payment oracle and a stub neural readout for bucket
+selection. They take about 2.2 seconds on CPU. They never compile or execute
+the real network, and no games were played locally. Existing Java/full-network
+parity receipts below describe the original port; run `tests/test_state_parity.py`
+and `tests/test_network_parity.py` with GPU JAX on the cluster to qualify this
+optimized revision. The host GPU profile supplies stage tags for layout,
+history, shanten/ukeire, scoring, exact projections and the network, together
+with real transition-capacity usage.
 
 `forward` accepts a dense pytree with a leading decision axis. `forward_one` accepts one row and supports an external `jax.vmap`. `from_host` converts the packed Java tensors to these dense rows and rebases action/transition indices. Its capacities default to each batch's maxima. Explicit event, transition and action capacities provide reusable static bucket sizes. Event buckets of 0, 32, 64 and 112 cover the natural network sizes. The tests exercise 112-event padding and zero-event input. Action and transition masks exclude the unused slots. `to_host` reconstructs the original packed tensors and global index columns.
 
@@ -79,7 +150,7 @@ The schema can be inspected without loading a native engine.
 
 Regeneration stages complete exports under `.cache/` before installing the generated fixture files. Regenerated array contents are deterministic. ZIP timestamps can vary.
 
-## Parity results
+## Original port parity results (before these optimizations)
 
 CPU checks on 2026-11-16 used JAX 0.12.0.1, NumPy 2.5.5 and pytest 9.2.0 under `nice -n 19`. All 19 tests passed. Four compressed fixtures occupy approximately 144 KiB and cover 24 decisions and 245 legal actions.
 
@@ -100,13 +171,17 @@ The [versioned state schema](notes/state-schema.md) defines a complete per-seat 
 
 ```python
 from epsilonjax.state import validate
-from epsilonjax.policy import decide
+from epsilonjax.policy import decide_batch
+import jax.numpy as jnp
 
 state = validate(engine_adapter_state)
-policy = jax.jit(decide, static_argnames=('transitions', 'bf16'))
-result = policy(params, state, transitions=192)
-print(result.chosen, result.engine_action)
-# Stack states with identical capacities and apply jax.vmap for batches.
+states = jax.tree.map(lambda value: jnp.asarray(value)[None], state)
+policy = jax.jit(decide_batch)
+result = policy(params, states, active=jnp.array([True]))
+overflow = jnp.any(result.transition_count > result.transition_capacity)
+# Accumulate overflow on device and inspect at an existing hand/run boundary.
+print(result.chosen[0], result.engine_action[0])
+# Stack states with identical capacities; the engine keeps active masks on device.
 ```
 
 `tokenize` also exposes the intermediate dense row for inspection. Tokens, ages, links, suit canonicalization, safety, shanten/ukeire, hit probabilities, ScoreLadder, utility, all exact features, 39-key transition codes, twins, bases, p0, yaku/fu scoring and selection run on device. The local fp64 contexts reproduce Java's explicit double arithmetic for hit probabilities and p0; the network remains fp32. There is no scoring callback or NumPy fallback. Host work is validation and one-time table/weight loading. No evaluator or private code is required.

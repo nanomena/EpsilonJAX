@@ -1,0 +1,10 @@
+{
+  "compiled": false,
+  "tables": 4,
+  "row_slots": 16,
+  "decision_bucket": 4,
+  "jax": "0.11.0",
+  "flops": 2475112448.0,
+  "bytes_accessed": 2006699776.0,
+  "stablehlo_case_ops": 2
+}

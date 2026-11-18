@@ -1,0 +1,206 @@
+{
+  "batch": 32,
+  "transitions": 192,
+  "stage": "policy",
+  "adaptive": false,
+  "jax": "0.11.0",
+  "lower_seconds": 2.5735468060011044,
+  "compiled": false,
+  "cost": {
+    "flops": 13947762688.0,
+    "transcendentals": 19323616.0,
+    "bytes accessed": 8140385280.0,
+    "utilization0{}": 88770.53125,
+    "utilization1{}": 5187.0,
+    "bytes accessed0{}": 2645465088.0,
+    "bytes accessed1{}": 1710680320.0,
+    "bytes accessedout{}": 3630155776.0,
+    "utilization13{}": 9.0,
+    "utilization23{}": 2.0,
+    "utilization10{}": 11.0,
+    "utilization26{}": 2.0,
+    "bytes accessed4{}": 43036.0,
+    "utilization29{}": 2.0,
+    "utilization16{}": 7.0,
+    "bytes accessed16{}": 2816.0,
+    "bytes accessed15{}": 1152.0,
+    "bytes accessed6{}": 38788.0,
+    "bytes accessed11{}": 26624.0,
+    "utilization3{}": 49.0,
+    "utilization5{}": 18.0,
+    "utilization14{}": 9.0,
+    "utilization11{}": 11.0,
+    "utilization17{}": 6.0,
+    "bytes accessed13{}": 1536.0,
+    "utilization20{}": 5.0,
+    "utilization27{}": 2.0,
+    "bytes accessed10{}": 35328.0,
+    "utilization21{}": 4.0,
+    "utilization6{}": 15.0,
+    "utilization24{}": 2.0,
+    "bytes accessed9{}": 30976.0,
+    "bytes accessed18{}": 128.0,
+    "utilization9{}": 11.0,
+    "bytes accessed2{}": 148982112.0,
+    "utilization15{}": 8.0,
+    "bytes accessed20{}": 128.0,
+    "bytes accessed5{}": 42884.0,
+    "utilization25{}": 2.0,
+    "bytes accessed7{}": 55044.0,
+    "utilization18{}": 5.0,
+    "utilization22{}": 4.0,
+    "utilization28{}": 2.0,
+    "bytes accessed19{}": 128.0,
+    "utilization7{}": 14.0,
+    "utilization2{}": 919.0,
+    "utilization12{}": 9.0,
+    "utilization4{}": 25.0,
+    "bytes accessed17{}": 256.0,
+    "bytes accessed14{}": 1536.0,
+    "bytes accessed8{}": 22272.0,
+    "utilization8{}": 11.0,
+    "utilization19{}": 5.0,
+    "bytes accessed3{}": 4777032.0,
+    "bytes accessed12{}": 1536.0
+  },
+  "per_decision": {
+    "flops": 435867584.0,
+    "transcendentals": 603863.0,
+    "bytes accessed": 254387040.0,
+    "utilization0{}": 2774.0791015625,
+    "utilization1{}": 162.09375,
+    "bytes accessed0{}": 82670784.0,
+    "bytes accessed1{}": 53458760.0,
+    "bytes accessedout{}": 113442368.0,
+    "utilization13{}": 0.28125,
+    "utilization23{}": 0.0625,
+    "utilization10{}": 0.34375,
+    "utilization26{}": 0.0625,
+    "bytes accessed4{}": 1344.875,
+    "utilization29{}": 0.0625,
+    "utilization16{}": 0.21875,
+    "bytes accessed16{}": 88.0,
+    "bytes accessed15{}": 36.0,
+    "bytes accessed6{}": 1212.125,
+    "bytes accessed11{}": 832.0,
+    "utilization3{}": 1.53125,
+    "utilization5{}": 0.5625,
+    "utilization14{}": 0.28125,
+    "utilization11{}": 0.34375,
+    "utilization17{}": 0.1875,
+    "bytes accessed13{}": 48.0,
+    "utilization20{}": 0.15625,
+    "utilization27{}": 0.0625,
+    "bytes accessed10{}": 1104.0,
+    "utilization21{}": 0.125,
+    "utilization6{}": 0.46875,
+    "utilization24{}": 0.0625,
+    "bytes accessed9{}": 968.0,
+    "bytes accessed18{}": 4.0,
+    "utilization9{}": 0.34375,
+    "bytes accessed2{}": 4655691.0,
+    "utilization15{}": 0.25,
+    "bytes accessed20{}": 4.0,
+    "bytes accessed5{}": 1340.125,
+    "utilization25{}": 0.0625,
+    "bytes accessed7{}": 1720.125,
+    "utilization18{}": 0.15625,
+    "utilization22{}": 0.125,
+    "utilization28{}": 0.0625,
+    "bytes accessed19{}": 4.0,
+    "utilization7{}": 0.4375,
+    "utilization2{}": 28.71875,
+    "utilization12{}": 0.28125,
+    "utilization4{}": 0.78125,
+    "bytes accessed17{}": 8.0,
+    "bytes accessed14{}": 48.0,
+    "bytes accessed8{}": 696.0,
+    "utilization8{}": 0.34375,
+    "utilization19{}": 0.15625,
+    "bytes accessed3{}": 149282.25,
+    "bytes accessed12{}": 48.0
+  },
+  "stablehlo_characters": 1424819,
+  "ops": {
+    "stablehlo.while": 3,
+    "stablehlo.gather": 334,
+    "stablehlo.scatter": 80,
+    "stablehlo.case": 0
+  },
+  "largest_tensors": [
+    [
+      "tensor<32x192x39x128xf32>",
+      122683392
+    ],
+    [
+      "tensor<32x192x39x8x16xf32>",
+      122683392
+    ],
+    [
+      "tensor<32x1953125xi1>",
+      62500000
+    ],
+    [
+      "tensor<32x23533x19xi32>",
+      57232256
+    ],
+    [
+      "tensor<32x8x167x167xf32>",
+      28558336
+    ],
+    [
+      "tensor<32x167x167x8xf32>",
+      28558336
+    ],
+    [
+      "tensor<32x23533x19xi1>",
+      14308064
+    ],
+    [
+      "tensor<32x192x512xf32>",
+      12582912
+    ],
+    [
+      "tensor<32x167x512xf32>",
+      10944512
+    ],
+    [
+      "tensor<32x32x256x10xf32>",
+      10485760
+    ]
+  ],
+  "batched_lookup_tensors": [
+    [
+      "tensor<32x1953125xi1>",
+      62500000
+    ],
+    [
+      "tensor<32x23533x19xi32>",
+      57232256
+    ],
+    [
+      "tensor<32x23533x19xi1>",
+      14308064
+    ],
+    [
+      "tensor<32x78125xi1>",
+      2500000
+    ],
+    [
+      "tensor<32x49500xi1>",
+      1584000
+    ],
+    [
+      "tensor<32x22680xi1>",
+      725760
+    ],
+    [
+      "tensor<32x21744xi1>",
+      695808
+    ],
+    [
+      "tensor<32x15876xi1>",
+      508032
+    ]
+  ]
+}

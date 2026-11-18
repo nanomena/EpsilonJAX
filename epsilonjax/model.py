@@ -2,9 +2,11 @@
 # DiscardValue.java, ValueGraphHead.java, Context.java, RmsNorm.java, PrismNetwork.java,
 # Precision.java and Greedy.java, Epsilon 6a3698f.
 # Modified 2026-11-16 by EpsilonJAX contributors for JAX inference. GPL-3.0-only.
+# Packed exact-feature optimization: 2026-11-18, EpsilonJAX contributors.
 """Prism v760 inference with ordinary einsum attention and static bucket shapes."""
 
 from typing import NamedTuple
+from functools import partial
 
 import jax
 import jax.numpy as jnp
@@ -172,6 +174,7 @@ def greedy(scores, prior, mask):
     return best
 
 
+@partial(jax.named_call, name='epsilon_network')
 def forward_one(params, batch, *, bf16=False):
     """One decision, without the leading batch axis. Suitable for external vmap."""
     params = jax.tree.map(jnp.asarray, params)

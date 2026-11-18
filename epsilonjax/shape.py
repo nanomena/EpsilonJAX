@@ -1,12 +1,13 @@
 # Ports HandShapeAnalyzer and ShapeTableLoader, Epsilon 6a3698f.
 # Modified 2026-11-16 by EpsilonJAX contributors. GPL-3.0-only.
+# Packed exact-feature optimization: 2026-11-18, EpsilonJAX contributors.
 """Exact hand distances and improvements through device table gathers.
 
 The shipped v4 table includes ShantenNumber (LGPL-3.0) and Nyanten (MIT)
 derived data. See NOTICE and LICENSES. No Java or evaluator is needed at runtime.
 """
 
-from functools import lru_cache
+from functools import lru_cache, partial
 from importlib.resources import files
 import struct
 import zlib
@@ -46,9 +47,11 @@ def load_tables():
     return tuple(result)
 
 
-def distance(counts, meld_count):
+@jax.jit
+def distance(counts, meld_count, tables=None):
     """Return [minimum, standard, chiitoi, kokushi]; leading axes broadcast."""
-    dims, sk, hk, m2, m3, dist = load_tables()[:6]
+    dims = load_tables()[0]
+    sk, hk, m2, m3, dist = load_tables()[1:6] if tables is None else tables
     c = jnp.asarray(counts, jnp.int32)
     codes = (c[..., :27].reshape(*c.shape[:-1], 3, 9) * jnp.asarray(POWERS)).sum(-1)
     honor = (c[..., 27:] * jnp.asarray(POWERS[:7])).sum(-1)
@@ -71,31 +74,39 @@ def distance(counts, meld_count):
     return jnp.stack([minimum, standard, pairs, kokushi], -1)
 
 
-def analyze(counts, meld_count, fixed_counts, unseen):
+def hit_chances(live, total):
+    """Exact one/two/three-draw hit fractions, without serial per-draw control.
+
+    Counts are at most 136. Integer polynomial numerators fit int32; fp64
+    division matches Java's double calculation before the final fp32 cast.
+    """
+    n, k = total, live
+    first = k
+    second = k * (2 * n - k - 1)
+    third = k * (3 * n * n - 3 * n * k + k * k - 6 * n + 3 * k + 2)
+    numerators = jnp.stack([first, second, third], -1)
+    denominators = jnp.stack([n, n * (n - 1), n * (n - 1) * (n - 2)], -1)
+    with enable_x64():
+        hits = numerators.astype(jnp.float64) / jnp.maximum(denominators, 1)
+        hits = jnp.where((jnp.arange(3) + 1) > n[..., None], (k > 0)[..., None], hits)
+        return jnp.where((n > 0)[..., None], hits, 0).astype(jnp.float32)
+
+
+@jax.jit
+@partial(jax.named_call, name='epsilon_shape')
+def analyze(counts, meld_count, fixed_counts, unseen, tables=None):
     """One hand -> distances, ukeire[34], waits[34], live count, hits[3]."""
     c = jnp.asarray(counts, jnp.int32)
-    d = distance(c, meld_count)
+    d = distance(c, meld_count, tables)
     added = c[None, :] + jnp.eye(34, dtype=jnp.int32)
     # Invalid fifth copies are masked before consumption, and their lookup uses
     # an unchanged hand so that no invalid 0xff table key enters a gather.
     added = jnp.where((c < 4)[:, None], added, c)
-    next_min = distance(added, meld_count)[..., 0]
+    next_min = distance(added, meld_count, tables)[..., 0]
     improving = (
         (next_min < d[0]) & (c + fixed_counts < 4) & (c.sum() + meld_count * 3 != 14)
     )
     waits = improving & (d[0] == 0) & (c.sum() + meld_count * 3 == 13)
     live = jnp.sum(improving * unseen)
-    # Integer rational closed forms avoid cancellation at small hit rates.
     total = jnp.sum(unseen)
-    hits = []
-    with enable_x64():
-        miss = jnp.float64(1)
-        for draw in range(3):
-            ratio = jnp.maximum(total - live - draw, 0).astype(
-                jnp.float64
-            ) / jnp.maximum(total - draw, 1)
-            miss = jnp.where(draw < total, miss * ratio, miss)
-            hits.append(
-                jnp.where((live > 0) & (total > 0), 1 - miss, 0).astype(jnp.float32)
-            )
-    return d, improving, waits, live, jnp.stack(hits)
+    return d, improving, waits, live, hit_chances(live, total)

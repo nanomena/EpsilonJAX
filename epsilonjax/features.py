@@ -1,10 +1,12 @@
 # Ports ScoreLadder, SeatFacts, WaitProjection, WinFacts, HanchanProgression,
 # WinPointDeltas and PaoRules, Epsilon 6a3698f.
 # Modified 2026-11-16 by EpsilonJAX contributors. GPL-3.0-only.
+# Packed exact-feature optimization: 2026-11-18, EpsilonJAX contributors.
 """Rule-exact public features and visible win settlement, all pure JAX."""
 
 import jax
 import jax.numpy as jnp
+from functools import partial
 
 from . import state as st
 from .scoring import meld_counts, score_completed
@@ -41,28 +43,31 @@ def finished(scores, round_info):
 
 def settle(base, winner, from_seat, dealer, honba, kyotaku=0):
     """Broadcast base/from/etc; output last axis is four relative seat deltas."""
+    base, winner, from_seat, dealer, honba, kyotaku = jnp.broadcast_arrays(base, winner, from_seat, dealer, honba, kyotaku)
     dealer_win = winner == dealer
     ceil100 = lambda x: (x + 99) // 100 * 100
     paid_ron = ceil100(base * jnp.where(dealer_win, 6, 4)) + honba * 300
     seats = jnp.arange(4)
     payment = (
         ceil100(
-            base[..., None] * jnp.where(dealer_win, 2, jnp.where(seats == dealer, 2, 1))
+            base[..., None] * jnp.where(dealer_win[..., None], 2, jnp.where(seats == dealer[..., None], 2, 1))
         )
-        + honba * 100
+        + honba[..., None] * 100
     )
-    payment = jnp.where(seats == winner, 0, payment)
+    payment = jnp.where(seats == winner[..., None], 0, payment)
     tsumo = jnp.where(
-        seats == winner, payment.sum(-1, keepdims=True) + kyotaku * 1000, -payment
+        seats == winner[..., None], payment.sum(-1, keepdims=True) + kyotaku[..., None] * 1000, -payment
     )
     ron = jnp.where(
-        seats == winner,
-        paid_ron[..., None] + kyotaku * 1000,
+        seats == winner[..., None],
+        paid_ron[..., None] + kyotaku[..., None] * 1000,
         jnp.where(seats == from_seat[..., None], -paid_ron[..., None], 0),
     )
     return jnp.where((from_seat == winner)[..., None], tsumo, ron)
 
 
+@jax.jit
+@partial(jax.named_call, name='epsilon_exact')
 def ladder(s):
     r = s["round"]
     scores = s["scores"]
@@ -70,27 +75,22 @@ def ladder(s):
     bases = jnp.array(
         [240, 320, 480, 640, 960, 1280, 1920, 2000, 3000, 4000, 6000, 8000]
     )
-    result = jnp.zeros((4, 5), jnp.int32)
-    for seat in range(1, 4):
-        for p in range(5):
-            winner, loser = (0, seat) if p < 3 else (seat, 0)
-            from_seat = jnp.asarray(winner if p in (2, 4) else loser)
-            deltas = settle(
-                bases, winner, from_seat, r[st.DEALER], r[st.HONBA], r[st.KYOTAKU]
-            )
-            if p == 1:
-                deltas = deltas.at[:, loser].set(0)
-
-            def above(a, b):
-                return (a > b) | ((a == b) & (absolute[winner] < absolute[loser]))
-
-            passed = above(
-                scores[winner] + deltas[:, winner], scores[loser] + deltas[:, loser]
-            )
-            grade = jnp.min(jnp.where(passed, jnp.arange(12) + 2, 14))
-            grade = jnp.where(above(scores[winner], scores[loser]), 1, grade)
-            result = result.at[seat, p].set(grade)
-    return result
+    seat, case = jnp.arange(1, 4)[:, None], jnp.arange(5)[None, :]
+    winner, loser = jnp.where(case < 3, 0, seat), jnp.where(case < 3, seat, 0)
+    dealer_win = (winner == r[st.DEALER])[..., None]
+    ceil100 = lambda value:(value + 99)//100*100
+    ron = ceil100(bases * jnp.where(dealer_win,6,4)) + r[st.HONBA]*300
+    tsumo_gain = jnp.where(dealer_win,3*ceil100(2*bases),ceil100(2*bases)+2*ceil100(bases)) + r[st.HONBA]*300
+    tsumo_loss = ceil100(bases*jnp.where(dealer_win | (loser == r[st.DEALER])[...,None],2,1)) + r[st.HONBA]*100
+    tsumo = ((case == 2) | (case == 4))[...,None]
+    winning = jnp.where(tsumo,tsumo_gain,ron) + r[st.KYOTAKU]*1000
+    losing = jnp.where((case == 1)[...,None],0,jnp.where(tsumo,tsumo_loss,ron))
+    def above(a, b):
+        return (a > b) | ((a == b) & (absolute[winner] < absolute[loser])[..., None])
+    passed = above(scores[winner][..., None] + winning, scores[loser][..., None] - losing)
+    grade = jnp.min(jnp.where(passed, jnp.arange(12) + 2, 14), axis=-1)
+    grade = jnp.where(above(scores[winner][..., None], scores[loser][..., None])[..., 0], 1, grade)
+    return jnp.zeros((4, 5), jnp.int32).at[1:].set(grade)
 
 
 def seat_facts(s, h):
@@ -150,6 +150,8 @@ def seat_facts(s, h):
     return jnp.concatenate([jnp.stack(columns, -1).astype(jnp.int32), ladder(s)], -1)
 
 
+@jax.jit
+@partial(jax.named_call, name='epsilon_exact')
 def project_waits(s, h, scores, waits, declares, ron_blocked, stance):
     """scores[34,2,2,2,4], conditional-on-win DISCARD_EXACT[8]."""
     base = scores[:, stance, :, :, 0]
@@ -199,7 +201,9 @@ def project_waits(s, h, scores, waits, declares, ron_blocked, stance):
     )
 
 
-def win_facts(s, h, kind):
+@jax.jit
+@partial(jax.named_call, name='epsilon_exact')
+def win_facts(s, h, kind, tables=None):
     r = s["round"]
     tsumo = kind == 7
     tile = r[st.LAST_TILE]
@@ -230,6 +234,7 @@ def win_facts(s, h, kind):
         ippatsu=s["ippatsu"][0],
         source=source,
         first_draw=(h["discards"][0] == 0) & ~h["call_made"],
+        tables=tables,
     )[1, tsumo.astype(jnp.int32), 0]
     base, han, fu, yakuman = score
     full = counts + fixed.sum(0)

@@ -1,6 +1,7 @@
 # Ports HandScoreEvaluator, WinningHandFacts, DecompositionFacts, YakuRules,
 # FuCalculator and ScoreMath, Epsilon 6a3698f.
 # Modified 2026-11-16 by EpsilonJAX contributors. GPL-3.0-only.
+# Packed exact-feature optimization: 2026-11-18, EpsilonJAX contributors.
 """Visible-dora scoring by table decompositions, entirely on the JAX device.
 
 score_completed returns [dama/declared, ron/tsumo, plain/red, (base,han,fu,yakuman)].
@@ -8,7 +9,8 @@ The 4 x 4 x 4 x 1 Cartesian product covers every local decomposition; invalid
 products and impossible winning placements are masked, never truncated.
 """
 
-from functools import lru_cache
+from functools import lru_cache, partial
+import jax
 import jax.numpy as jnp
 import numpy as np
 
@@ -38,6 +40,13 @@ def _patterns():
         fields += [((waits >> (i * 5)) & 31).astype(np.int32) for i in range(9)]
         result.append(np.stack(fields, -1))
     return tuple(result)
+
+
+@lru_cache(maxsize=1)
+def shared_tables():
+    """Small dtype-preserving leaves, shared explicitly across conditional jobs."""
+    tables = load_tables()
+    return tuple(tables[1:6]), (*tables[6:10], *_patterns())
 
 
 def meld_counts(melds):
@@ -75,6 +84,8 @@ def normal_base(han, fu):
     )
 
 
+@jax.jit
+@partial(jax.named_call, name='epsilon_scoring')
 def score_completed(
     counts,
     melds,
@@ -88,6 +99,7 @@ def score_completed(
     ippatsu=False,
     source=0,
     first_draw=False,
+    tables=None,
 ):
     """Score 14 effective tiles. source: normal=0, rinshan=1, chankan=2, last=3.
 
@@ -96,14 +108,14 @@ def score_completed(
     that five is unseen. No ura dora, search, or host callbacks are used.
     """
     c = jnp.asarray(counts, jnp.int32)
-    t = load_tables()
+    t = (*load_tables()[6:10], *_patterns()) if tables is None else tables
     codes = (c[:27].reshape(3, 9) * jnp.asarray(POWERS)).sum(-1)
     honor = (c[27:] * jnp.asarray(POWERS[:7])).sum()
     states = jnp.concatenate(
-        [jnp.asarray(t[6])[codes], jnp.asarray(t[7])[honor][None]]
+        [jnp.asarray(t[0])[codes], jnp.asarray(t[1])[honor][None]]
     ).astype(jnp.int32)
     ranges = jnp.concatenate(
-        [jnp.asarray(t[8])[states[:3]], jnp.asarray(t[9])[states[3]][None]]
+        [jnp.asarray(t[2])[states[:3]], jnp.asarray(t[3])[states[3]][None]]
     )
     numbers = (ranges & 31).astype(jnp.int32)
     starts = ((ranges & 0x7FFFFFFF) >> 5).astype(jnp.int32)
@@ -115,29 +127,18 @@ def score_completed(
         .T
     )
     valid = jnp.all(combo < numbers, -1) & (jnp.sum((ranges >> 31) & 1) == 1)
-    sp, hp = map(jnp.asarray, _patterns())
-    parts = jnp.stack(
-        [
-            sp[jnp.minimum(starts[i] + combo[:, i], len(sp) - 1)]
-            if i < 3
-            else hp[jnp.minimum(starts[i] + combo[:, i], len(hp) - 1)]
-            for i in range(4)
-        ],
-        1,
-    )
+    sp, hp = map(jnp.asarray, t[4:])
+    suits = sp[jnp.minimum(starts[:3, None] + combo[:, :3].T, len(sp) - 1)].transpose(1, 0, 2)
+    honors = hp[jnp.minimum(starts[3] + combo[:, 3], len(hp) - 1)]
+    parts = jnp.concatenate([suits, honors[:, None]], axis=1)
     pair = jnp.max(
         jnp.where(parts[:, :, 0] >= 0, parts[:, :, 0] + jnp.array([0, 9, 18, 27]), -1),
         -1,
     )
     seq = parts[:, 0, 1] | (parts[:, 1, 1] << 7) | (parts[:, 2, 1] << 14)
     # Triplets use a boolean 34-vector, avoiding a global x64 requirement.
-    trips = jnp.concatenate(
-        [
-            ((parts[:, i, 2, None] >> jnp.arange(9 if i < 3 else 7)) & 1) != 0
-            for i in range(4)
-        ],
-        -1,
-    )
+    tile_ids = jnp.arange(34)
+    trips = ((parts[:, jnp.minimum(tile_ids // 9, 3), 2] >> (tile_ids % 9)) & 1) != 0
     seq_count = parts[:, :, 4].sum(-1)
     anko = parts[:, :, 5].sum(-1)
     peikou = parts[:, :, 6].sum(-1)
@@ -288,10 +289,8 @@ def score_completed(
     )
     sanshoku = (seq & (seq >> 7) & (seq >> 14) & 127) != 0
     doukou = jnp.any(trips[:, :9] & trips[:, 9:18] & trips[:, 18:27], -1)
-    ittsu = jnp.zeros(65, bool)
-    for suit in range(3):
-        bits = (1 << (suit * 7)) | (1 << (suit * 7 + 3)) | (1 << (suit * 7 + 6))
-        ittsu |= (seq & bits) == bits
+    bits = 0b1001001 << (jnp.arange(3) * 7)
+    ittsu = jnp.any((seq[:, None] & bits) == bits, axis=-1)
     chanta = (seq_count > 0) & outside & pair_outside
     junchan = chanta & terminal & pair_terminal
     pattern_han = yakuhai + closed * jnp.where(

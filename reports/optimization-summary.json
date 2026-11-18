@@ -1,0 +1,598 @@
+{
+  "date": "2026-11-18",
+  "jax": "0.11.0",
+  "platform": "CPU lowering and cost_analysis only",
+  "compiled": false,
+  "reference_commit": "f3ff6e52e3327e70a5ef9eaf43faacbf0325fa99",
+  "proxies": {
+    "policy": {
+      "before": {
+        "batch": 32,
+        "transitions": 192,
+        "compiled": false,
+        "lower_seconds": 2.5735468060011044,
+        "per_decision": {
+          "flops": 435867584.0,
+          "transcendentals": 603863.0,
+          "bytes accessed": 254387040.0
+        },
+        "ops": {
+          "stablehlo.while": 3,
+          "stablehlo.gather": 334,
+          "stablehlo.scatter": 80,
+          "stablehlo.case": 0
+        },
+        "largest_tensors": [
+          [
+            "tensor<32x192x39x128xf32>",
+            122683392
+          ],
+          [
+            "tensor<32x192x39x8x16xf32>",
+            122683392
+          ],
+          [
+            "tensor<32x1953125xi1>",
+            62500000
+          ],
+          [
+            "tensor<32x23533x19xi32>",
+            57232256
+          ],
+          [
+            "tensor<32x8x167x167xf32>",
+            28558336
+          ],
+          [
+            "tensor<32x167x167x8xf32>",
+            28558336
+          ],
+          [
+            "tensor<32x23533x19xi1>",
+            14308064
+          ],
+          [
+            "tensor<32x192x512xf32>",
+            12582912
+          ],
+          [
+            "tensor<32x167x512xf32>",
+            10944512
+          ],
+          [
+            "tensor<32x32x256x10xf32>",
+            10485760
+          ]
+        ],
+        "batched_lookup_tensors": [
+          [
+            "tensor<32x1953125xi1>",
+            62500000
+          ],
+          [
+            "tensor<32x23533x19xi32>",
+            57232256
+          ],
+          [
+            "tensor<32x23533x19xi1>",
+            14308064
+          ],
+          [
+            "tensor<32x78125xi1>",
+            2500000
+          ],
+          [
+            "tensor<32x49500xi1>",
+            1584000
+          ],
+          [
+            "tensor<32x22680xi1>",
+            725760
+          ],
+          [
+            "tensor<32x21744xi1>",
+            695808
+          ],
+          [
+            "tensor<32x15876xi1>",
+            508032
+          ]
+        ]
+      },
+      "after": {
+        "batch": 32,
+        "transitions": 32,
+        "compiled": false,
+        "lower_seconds": 2.9787235890107695,
+        "per_decision": {
+          "flops": 279095488.0,
+          "transcendentals": 425303.0,
+          "bytes accessed": 370396352.0
+        },
+        "ops": {
+          "stablehlo.while": 5,
+          "stablehlo.gather": 368,
+          "stablehlo.scatter": 74,
+          "stablehlo.case": 0
+        },
+        "largest_tensors": [
+          [
+            "tensor<32x8x8x64x4x19xi32>",
+            39845888
+          ],
+          [
+            "tensor<32x8x8x3x64x19xi32>",
+            29884416
+          ],
+          [
+            "tensor<32x8x8x64x3x19xi32>",
+            29884416
+          ],
+          [
+            "tensor<32x8x167x167xf32>",
+            28558336
+          ],
+          [
+            "tensor<32x167x167x8xf32>",
+            28558336
+          ],
+          [
+            "tensor<32x8x8x65x5x2x2x2xi32>",
+            21299200
+          ],
+          [
+            "tensor<32x8x8x325x2x2x2xi32>",
+            21299200
+          ],
+          [
+            "tensor<32x32x39x128xf32>",
+            20447232
+          ],
+          [
+            "tensor<32x32x39x8x16xf32>",
+            20447232
+          ],
+          [
+            "tensor<32x8x8x64x34xi32>",
+            17825792
+          ]
+        ],
+        "batched_lookup_tensors": []
+      }
+    },
+    "shape": {
+      "before": {
+        "batch": 32,
+        "transitions": 192,
+        "compiled": false,
+        "lower_seconds": 0.1494217939907685,
+        "per_decision": {
+          "flops": 22303.34375,
+          "bytes accessed": 216162.3125
+        },
+        "ops": {
+          "stablehlo.while": 0,
+          "stablehlo.gather": 20,
+          "stablehlo.scatter": 0,
+          "stablehlo.case": 0
+        },
+        "largest_tensors": [
+          [
+            "tensor<32x34x34xi32>",
+            147968
+          ],
+          [
+            "tensor<32x34x27xi32>",
+            117504
+          ],
+          [
+            "tensor<32x34x3x9xi32>",
+            117504
+          ],
+          [
+            "tensor<32x34x34xi1>",
+            36992
+          ],
+          [
+            "tensor<32x34x7xi32>",
+            30464
+          ],
+          [
+            "tensor<32x34x4xi32>",
+            17408
+          ],
+          [
+            "tensor<32x34x3xi32>",
+            13056
+          ],
+          [
+            "tensor<32x34x3x1xi32>",
+            13056
+          ],
+          [
+            "tensor<34x34xi32>",
+            4624
+          ],
+          [
+            "tensor<1x34x34xi32>",
+            4624
+          ]
+        ],
+        "batched_lookup_tensors": []
+      },
+      "after": {
+        "batch": 32,
+        "transitions": 32,
+        "compiled": false,
+        "lower_seconds": 0.16765941501944326,
+        "per_decision": {
+          "flops": 22306.375,
+          "bytes accessed": 219459.8125
+        },
+        "ops": {
+          "stablehlo.while": 0,
+          "stablehlo.gather": 20,
+          "stablehlo.scatter": 0,
+          "stablehlo.case": 0
+        },
+        "largest_tensors": [
+          [
+            "tensor<32x34x34xi32>",
+            147968
+          ],
+          [
+            "tensor<32x34x27xi32>",
+            117504
+          ],
+          [
+            "tensor<32x34x3x9xi32>",
+            117504
+          ],
+          [
+            "tensor<32x34x34xi1>",
+            36992
+          ],
+          [
+            "tensor<32x34x7xi32>",
+            30464
+          ],
+          [
+            "tensor<32x34x4xi32>",
+            17408
+          ],
+          [
+            "tensor<32x34x3xi32>",
+            13056
+          ],
+          [
+            "tensor<32x34x3x1xi32>",
+            13056
+          ],
+          [
+            "tensor<34x34xi32>",
+            4624
+          ],
+          [
+            "tensor<1x34x34xi32>",
+            4624
+          ]
+        ],
+        "batched_lookup_tensors": []
+      }
+    },
+    "scoring": {
+      "before": {
+        "batch": 32,
+        "transitions": 192,
+        "compiled": false,
+        "lower_seconds": 0.4193250529933721,
+        "per_decision": {
+          "flops": 154695.28125,
+          "bytes accessed": 2283407.5
+        },
+        "ops": {
+          "stablehlo.while": 0,
+          "stablehlo.gather": 32,
+          "stablehlo.scatter": 2,
+          "stablehlo.case": 0
+        },
+        "largest_tensors": [
+          [
+            "tensor<23533x19xi32>",
+            1788508
+          ],
+          [
+            "tensor<32x64x4x19xi32>",
+            622592
+          ],
+          [
+            "tensor<32x65x5x2x2x2xi32>",
+            332800
+          ],
+          [
+            "tensor<32x325x2x2x2xi32>",
+            332800
+          ],
+          [
+            "tensor<32x65x5x2x2xi32>",
+            166400
+          ],
+          [
+            "tensor<32x65x5x2x2x1xi32>",
+            166400
+          ],
+          [
+            "tensor<32x64x19xi32>",
+            155648
+          ],
+          [
+            "tensor<32x64x1x19xi32>",
+            155648
+          ],
+          [
+            "tensor<32x65x5x1x2xi32>",
+            83200
+          ],
+          [
+            "tensor<32x65x5x2x2x2xi1>",
+            83200
+          ]
+        ],
+        "batched_lookup_tensors": []
+      },
+      "after": {
+        "batch": 32,
+        "transitions": 32,
+        "compiled": false,
+        "lower_seconds": 0.37639664398739114,
+        "per_decision": {
+          "flops": 154715.78125,
+          "bytes accessed": 2263935.0
+        },
+        "ops": {
+          "stablehlo.while": 0,
+          "stablehlo.gather": 30,
+          "stablehlo.scatter": 2,
+          "stablehlo.case": 0
+        },
+        "largest_tensors": [
+          [
+            "tensor<23533x19xi32>",
+            1788508
+          ],
+          [
+            "tensor<32x64x4x19xi32>",
+            622592
+          ],
+          [
+            "tensor<32x3x64x19xi32>",
+            466944
+          ],
+          [
+            "tensor<32x64x3x19xi32>",
+            466944
+          ],
+          [
+            "tensor<32x65x5x2x2x2xi32>",
+            332800
+          ],
+          [
+            "tensor<32x325x2x2x2xi32>",
+            332800
+          ],
+          [
+            "tensor<32x64x34xi32>",
+            278528
+          ],
+          [
+            "tensor<32x65x5x2x2xi32>",
+            166400
+          ],
+          [
+            "tensor<32x65x5x2x2x1xi32>",
+            166400
+          ],
+          [
+            "tensor<32x64x19xi32>",
+            155648
+          ]
+        ],
+        "batched_lookup_tensors": []
+      }
+    },
+    "ladder": {
+      "before": {
+        "batch": 32,
+        "transitions": 192,
+        "compiled": false,
+        "lower_seconds": 0.25241167200147174,
+        "per_decision": {
+          "flops": 18046.15625,
+          "bytes accessed": 274783.21875
+        },
+        "ops": {
+          "stablehlo.while": 0,
+          "stablehlo.gather": 0,
+          "stablehlo.scatter": 36,
+          "stablehlo.case": 0
+        },
+        "largest_tensors": [
+          [
+            "tensor<32x12x4xi32>",
+            6144
+          ],
+          [
+            "tensor<32x4x5xi32>",
+            2560
+          ],
+          [
+            "tensor<32x15xi32>",
+            1920
+          ],
+          [
+            "tensor<32x12xi32>",
+            1536
+          ],
+          [
+            "tensor<32x12x1xi32>",
+            1536
+          ],
+          [
+            "tensor<32x12x4xi1>",
+            1536
+          ],
+          [
+            "tensor<32x4xi32>",
+            512
+          ],
+          [
+            "tensor<32x1x4xi32>",
+            512
+          ],
+          [
+            "tensor<32x12xi1>",
+            384
+          ],
+          [
+            "tensor<12x4xi32>",
+            192
+          ]
+        ],
+        "batched_lookup_tensors": []
+      },
+      "after": {
+        "batch": 32,
+        "transitions": 192,
+        "compiled": false,
+        "lower_seconds": 0.09933666000142694,
+        "per_decision": {
+          "flops": 7066.09375,
+          "bytes accessed": 97606.40625
+        },
+        "ops": {
+          "stablehlo.while": 0,
+          "stablehlo.gather": 16,
+          "stablehlo.scatter": 2,
+          "stablehlo.case": 0
+        },
+        "largest_tensors": [
+          [
+            "tensor<32x3x5x12xi32>",
+            23040
+          ],
+          [
+            "tensor<32x3x5x12xi1>",
+            5760
+          ],
+          [
+            "tensor<32x4x5xi32>",
+            2560
+          ],
+          [
+            "tensor<32x15xi32>",
+            1920
+          ],
+          [
+            "tensor<32x3x5xi32>",
+            1920
+          ],
+          [
+            "tensor<32x3x5x1xi32>",
+            1920
+          ],
+          [
+            "tensor<3x5x12xi32>",
+            720
+          ],
+          [
+            "tensor<32x4xi32>",
+            512
+          ],
+          [
+            "tensor<32x3x5xi1>",
+            480
+          ],
+          [
+            "tensor<32x3x5x1xi1>",
+            480
+          ]
+        ],
+        "batched_lookup_tensors": []
+      }
+    }
+  },
+  "real_transition_counts": {
+    "source": "Retained phase2-full Java fixture corpus; no games generated",
+    "files": 188,
+    "decisions": 2986,
+    "mean": 10.168452779638312,
+    "p99": 19,
+    "maximum": 39,
+    "counts_sha256": "2810531a6da23229367c7b5f334c27676d041092fc1d26be9d41cff7f512d4d3",
+    "histogram": [
+      0,
+      222,
+      23,
+      5,
+      9,
+      5,
+      17,
+      87,
+      126,
+      346,
+      521,
+      608,
+      549,
+      288,
+      107,
+      11,
+      7,
+      9,
+      5,
+      12,
+      6,
+      7,
+      4,
+      2,
+      0,
+      0,
+      0,
+      3,
+      1,
+      1,
+      0,
+      2,
+      0,
+      0,
+      0,
+      2,
+      0,
+      0,
+      0,
+      1
+    ],
+    "capacity_counts": {
+      "32": 2983,
+      "64": 3,
+      "128": 0,
+      "192": 0,
+      "352": 0
+    }
+  },
+  "transition_buckets": [
+    32,
+    64,
+    128,
+    192,
+    352
+  ],
+  "transition_chunk": 8,
+  "wait_job_chunk": 8,
+  "caveats": [
+    "Fixed common capacity is 192 before versus 32 after; component geometries are unchanged.",
+    "Static cost analysis does not count runtime loop trips, active jobs or kernel-launch latency.",
+    "Common-branch static bytes-accessed increases; largest result tensor is not compiled peak memory.",
+    "The full adaptive program retains a 352-slot safety branch; the measured maximum is not a pruning bound.",
+    "No full policy compilation, neural execution, games or GPU timings were performed locally."
+  ]
+}
