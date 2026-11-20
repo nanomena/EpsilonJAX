@@ -4,6 +4,10 @@ Unofficial JAX port of Epsilon-Prism (KoutaChan/Epsilon, commit 6a3698f), GPL-3.
 
 The standalone policy implements game-state features and inference for the released v760 model. Runtime dependencies are JAX and NumPy, with the hand-shape table shipped in the package. Java is used only for independent fixture generation. The full GPL-3.0 text is in LICENSE; NOTICE and LICENSES preserve the upstream weights, ShantenNumber and Nyanten notices.
 
+The separate [3P stage 1 port](notes/prism-3p-stage1.md) adds explicit v413
+weights and packed-input model inference. Its Java export and numerical
+qualification must run on a Linux node; 3P game-state features are a later stage.
+
 ## Install and run
 
 ```sh

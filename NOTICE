@@ -58,3 +58,15 @@ Source provenance: https://github.com/KoutaChan/Epsilon/tree/6a3698f
 The standalone port is distributed under GPL-3.0-only; this does not remove
 the above third-party notices or license texts. The model weights retain
 their separate MIT license above. No evaluator or private engine code is used.
+
+Epsilon-Prism 3P stage 1
+
+The explicit 3P v413 shape/schema descriptors, typed backbone, candidate reread,
+seven-gate model and Java reference exporter port KoutaChan/Epsilon revision
+c3b4683dcc6c3dee29177c9f6e57f536078446d8, modified 2026-11-20 by EpsilonJAX
+contributors, GPL-3.0-only. Constructed3P.java adapts the upstream GPL Scenes.java
+and PlayedScene.java helpers, replacing random wall filling with physical-ID
+order. No 3P hand-shape tables or model weights are redistributed here.
+The externally downloaded epsilon-prism-3p-u3-v413 weights retain their own MIT
+LICENSE in the release policy directory. Existing third-party notices above
+continue to apply. Source: https://github.com/KoutaChan/Epsilon/tree/c3b4683dcc6c3dee29177c9f6e57f536078446d8

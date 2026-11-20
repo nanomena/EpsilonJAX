@@ -4,10 +4,14 @@
 
 import jax.numpy as jnp
 
+from .variants import V760, require_variant
 
-def tile_relations():
+
+def tile_relations(*, variant=V760):
     """MahjongTileRelation.java's 23 physical/canonical tile-pair classes."""
-    q, k = jnp.arange(34)[:, None], jnp.arange(34)[None, :]
+    variant = require_variant(variant)
+    tiles = jnp.array(variant.physical_tiles)
+    q, k = tiles[:, None], tiles[None, :]
     delta = k-q
     return jnp.where(q==k,0,jnp.where((q<27)&(k<27),
         jnp.where(q//9==k//9,jnp.where(delta<0,delta+9,delta+8),
@@ -16,13 +20,15 @@ def tile_relations():
                   jnp.where((q>=31)&(k>=31),20,21)))))
 
 
-def codes(attributes, tile_relations):
-    """One row [S,9] -> [S,S,2] signed int16. Supports jit and external vmap."""
+def codes(attributes, tile_relations, *, variant=V760):
+    """One row [S,relation_width] -> [S,S,2] int16; jit/external-vmap compatible."""
+    variant = require_variant(variant)
     attributes = jnp.asarray(attributes, jnp.int32)
-    tile_relations = jnp.asarray(tile_relations, jnp.int32).reshape(34, 34)
+    tile_relations = jnp.asarray(tile_relations, jnp.int32).reshape(variant.tiles, variant.tiles)
     count = attributes.shape[0]
     types = jnp.where(jnp.arange(count) < 1, 0,
-                      jnp.where(jnp.arange(count) < 5, 1, jnp.where(jnp.arange(count) < 39, 2, 3)))
+                      jnp.where(jnp.arange(count) < variant.context_tokens, 1,
+                                jnp.where(jnp.arange(count) < variant.fixed_tokens, 2, 3)))
     tq, tk = types[:, None], types[None, :]
     tile, owner, event, riichi, discard, link = [attributes[:, i] for i in range(6)]
     tile_q, tile_k = tile[:, None], tile[None, :]
@@ -31,9 +37,9 @@ def codes(attributes, tile_relations):
     first = jnp.where(both_tiles & (relation < 15), relation + 1, 0)
     second = jnp.where(both_tiles & (relation >= 15), relation - 14, 0)
     oq, ok = owner[:, None], owner[None, :]
-    seat = (jnp.where((oq > 0) & (ok > 0), 1 + (ok - oq) % 4, 0)
-            + jnp.where((oq == 0) & (ok > 0), 4 + ok, 0)
-            + jnp.where((oq > 0) & (ok == 0), 8 + oq, 0))
+    seat = (jnp.where((oq > 0) & (ok > 0), 1 + (ok - oq) % variant.seats, 0)
+            + jnp.where((oq == 0) & (ok > 0), variant.seats + ok, 0)
+            + jnp.where((oq > 0) & (ok == 0), 2 * variant.seats + oq, 0))
     eq, ek = event[:, None], event[None, :]
     rk, dq = riichi[None, :], discard[:, None]
 
@@ -53,7 +59,7 @@ def codes(attributes, tile_relations):
     forward = (link[:, None] > 0) & (link[:, None] == ek)
     backward = (link[None, :] > 0) & (link[None, :] == eq) & ~forward
     safety = (both_events & forward).astype(jnp.int32) + 2 * (both_events & backward)
-    for opponent in range(3):
+    for opponent in range(variant.seats - 1):
         safe = attributes[:, 6 + opponent]
         safety = safety + jnp.where((tq == 1) & (tk == 2) & (oq == opponent + 2), 3 + safe[None, :], 0)
         safety = safety + jnp.where((tq == 2) & (tk == 1) & (ok == opponent + 2), 7 + safe[:, None], 0)

@@ -1,12 +1,15 @@
 # Ports PrismNetwork.java and the DJL saveParameters format, Epsilon commit 6a3698f.
 # Modified 2026-11-16 by EpsilonJAX contributors for NumPy loading. GPL-3.0-only.
-"""Read the v760 DJL parameter stream without a Java or DJL runtime."""
+"""Strict DJL parameter streams, selected by explicit release descriptor."""
 
 from pathlib import Path
 import json
 import struct
 
 import numpy as np
+
+from .variants import V760, PRISM_3P, require_variant
+from .shapes3p import SHAPES_3P
 
 TOTAL_PARAMETERS = 1_939_604
 INFERENCE_PARAMETERS = 1_766_610
@@ -104,25 +107,25 @@ SHAPES = {
 }
 
 
-def load(path):
+def load(path, *, variant=V760):
     """Return nested ``{block: {name: np.float32 array}}`` inference parameters.
 
-    Accept weights.bin, its m0 directory, or the v760 policy directory.
+    Accept weights.bin, its m0 directory, or a policy directory.
+    The default is always V760; use variant=PRISM_3P for v413. No auto-detection.
     Validate the entire stream, then discard ReadingHeads and OutcomeHeads.
     """
+    variant = require_variant(variant)
+    shapes = SHAPES if variant is V760 else SHAPES_3P
+    children = variant.children
     path = Path(path)
     if path.is_dir():
         path = path / ("weights.bin" if (path / "weights.bin").exists() else "m0/weights.bin")
     metadata = path.with_name("model.json")
     if metadata.exists():
-        expected = {
-            "architecture": "epsilon-prism-v2", "inputSchema": "eeeb4f583cd2b92a",
-            "headSchema": "391be70aa4a7bf7b",
-            "shape": {"hidden": 256, "ffn": 512, "gate": 256, "depth": 2, "frontier": False},
-        }
+        expected = variant.metadata
         actual = json.loads(metadata.read_text())
         if any(actual.get(k) != v for k, v in expected.items()):
-            raise ValueError("model.json does not describe Prism v760")
+            raise ValueError("model.json does not describe Prism " + variant.name)
     data = path.read_bytes()
     position = 0
 
@@ -155,13 +158,13 @@ def load(path):
             version, count = take(">Bi")
             require(version == 1 and count == 0, "unsupported DJL block header")
             block += 1
-            require(block <= len(CHILDREN), "too many DJL blocks")
+            require(block <= len(children), "too many DJL blocks")
             continue
         magic, version = take(">HB")
         require(magic == ord("P") and version == 1, "unsupported DJL parameter")
-        require(1 <= block <= len(CHILDREN), "parameter outside a child block")
-        name = CHILDREN[block - 1] + "." + utf()
-        require(name in SHAPES and name not in tensors, "unknown or duplicate tensor " + name)
+        require(1 <= block <= len(children), "parameter outside a child block")
+        name = children[block - 1] + "." + utf()
+        require(name in shapes and name not in tensors, "unknown or duplicate tensor " + name)
         require(utf() == "NDAR", "missing NDAR marker")
         version, named = take(">iB")
         require(version == 3 and named in (0, 1), "unsupported NDAR version")
@@ -169,9 +172,9 @@ def load(path):
             utf()
         require(utf() == "DENSE" and utf() == "FLOAT32", "expected dense fp32 weights")
         rank, = take(">i")
-        require(rank == len(SHAPES[name]), "wrong rank for " + name)
+        require(rank == len(shapes[name]), "wrong rank for " + name)
         shape = take(">" + "q" * rank)
-        require(shape == SHAPES[name], "wrong shape for " + name)
+        require(shape == shapes[name], "wrong shape for " + name)
         layouts, = take(">i")
         require(layouts in (0, rank), "invalid tensor layout")
         take(">" + "H" * layouts)
@@ -180,13 +183,15 @@ def load(path):
         require(position + size <= len(data), "truncated tensor " + name)
         tensors[name] = np.frombuffer(data, dtype="<f4", count=size // 4, offset=position).reshape(shape).copy()
         position += size
-    require(block == len(CHILDREN) and tensors.keys() == SHAPES.keys(), "incomplete DJL stream")
-    require(sum(a.size for a in tensors.values()) == TOTAL_PARAMETERS, "wrong total parameter count")
-    params = {child: {} for child in CHILDREN[:-2]}
+    require(block == len(children) and tensors.keys() == shapes.keys(), "incomplete DJL stream")
+    require(len(tensors) == variant.tensors, "wrong tensor count")
+    require(sum(a.size for a in tensors.values()) == variant.parameters, "wrong total parameter count")
+    params = {child: {} for child in children[:-2]}
     for name, value in tensors.items():
         child, parameter = name.split(".")
         if child in params:
             params[child][parameter] = value
-    require(sum(a.size for p in params.values() for a in p.values()) == INFERENCE_PARAMETERS,
+    require(sum(len(p) for p in params.values()) == variant.inference_tensors, "wrong inference tensor count")
+    require(sum(a.size for p in params.values() for a in p.values()) == variant.inference_parameters,
             "wrong inference parameter count")
     return params

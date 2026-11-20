@@ -4,16 +4,18 @@
 
 import numpy as np
 
-from .schema import SCHEMA
+from .variants import V760, require_variant
 
 
-def from_host(host, *, events=None, transitions=None, actions=None):
+def from_host(host, *, events=None, transitions=None, actions=None, variant=V760):
     """Pad a Java NPZ mapping to static bucket capacities, preserving action order.
 
     Scalar fields already contain Java's bf16-rounded values represented as fp32.
     The returned dict is a JAX pytree with leading decision-batch dimension.
     Capacities default to the largest row. Supply explicit capacities for jit reuse.
     """
+    variant = require_variant(variant)
+    schema, fixed, context = variant.schema, variant.fixed_tokens, variant.context_tokens
     rows = np.asarray(host['ROW_COLUMN'])
     batch_size = len(rows)
     capacities = {
@@ -25,21 +27,23 @@ def from_host(host, *, events=None, transitions=None, actions=None):
         if capacities[axis] < rows[:, column].max():
             raise ValueError(f'{axis} capacity truncates a HostBatch row')
     result = {}
-    for name, spec in SCHEMA['tensors'].items():
+    for name, spec in schema['tensors'].items():
         source = np.asarray(host[name])
+        if source.ndim != 2 or source.shape[1] != spec['width']:
+            raise ValueError(f'{name} does not match {variant.name} width {spec["width"]}')
         axis = spec['axis']
         if axis == 'ROW':
             result[name] = source.copy()
         elif axis in ('SEAT', 'TILE'):
-            result[name] = source.reshape(batch_size, 4 if axis == 'SEAT' else 34, -1).copy()
+            result[name] = source.reshape(batch_size, variant.seats if axis == 'SEAT' else variant.tiles, -1).copy()
         elif axis == 'TOKEN':
-            target = np.zeros((batch_size, 39 + capacities['EVENT'], spec['width']), source.dtype)
+            target = np.zeros((batch_size, fixed + capacities['EVENT'], spec['width']), source.dtype)
             target[:, :1] = source[:batch_size].reshape(batch_size, 1, -1)
-            target[:, 1:5] = source[batch_size:5 * batch_size].reshape(batch_size, 4, -1)
-            target[:, 5:39] = source[5 * batch_size:39 * batch_size].reshape(batch_size, 34, -1)
+            target[:, 1:context] = source[batch_size:context * batch_size].reshape(batch_size, variant.seats, -1)
+            target[:, context:fixed] = source[context * batch_size:fixed * batch_size].reshape(batch_size, variant.tiles, -1)
             for r, row in enumerate(rows):
                 start, count = row[:2]
-                target[r, 39:39 + count] = source[39 * batch_size + start:39 * batch_size + start + count]
+                target[r, fixed:fixed + count] = source[fixed * batch_size + start:fixed * batch_size + start + count]
             result[name] = target
         else:
             column = {'EVENT': 0, 'ACTION': 2, 'TRANSITION': 4}[axis]
@@ -56,8 +60,8 @@ def from_host(host, *, events=None, transitions=None, actions=None):
         columns[:, 1] -= row[4]
         columns[:, 4] = np.where(columns[:, 4] >= 0, columns[:, 4] - row[2], -1)
         columns[:, 5] -= row[2]
-    slots = 39 + capacities['EVENT']
-    result['TOKEN_MASK'] = np.arange(slots)[None, :] < 39 + rows[:, 1, None]
+    slots = fixed + capacities['EVENT']
+    result['TOKEN_MASK'] = np.arange(slots)[None, :] < fixed + rows[:, 1, None]
     result['TRANSITION_MASK'] = np.arange(capacities['TRANSITION'])[None, :] < rows[:, 5, None]
     result['ACTION_MASK'] = np.arange(capacities['ACTION'])[None, :] < rows[:, 3, None]
     result['RELATION_CODES'] = np.zeros((batch_size, slots, slots, 2), np.int16)
@@ -68,11 +72,13 @@ def from_host(host, *, events=None, transitions=None, actions=None):
     return result
 
 
-def to_host(batch):
+def to_host(batch, *, variant=V760):
     """Recover every original HostBatch tensor, including its global index columns."""
+    variant = require_variant(variant)
+    schema, fixed, context = variant.schema, variant.fixed_tokens, variant.context_tokens
     rows = np.asarray(batch['ROW_COLUMN'])
     result = {}
-    for name, spec in SCHEMA['tensors'].items():
+    for name, spec in schema['tensors'].items():
         source = np.asarray(batch[name])
         axis = spec['axis']
         if axis == 'ROW':
@@ -82,9 +88,9 @@ def to_host(batch):
         elif axis == 'TOKEN':
             result[name] = np.concatenate([
                 source[:, :1].reshape(-1, spec['width']),
-                source[:, 1:5].reshape(-1, spec['width']),
-                source[:, 5:39].reshape(-1, spec['width']),
-                np.concatenate([source[r, 39:39 + row[1]] for r, row in enumerate(rows)]),
+                source[:, 1:context].reshape(-1, spec['width']),
+                source[:, context:fixed].reshape(-1, spec['width']),
+                np.concatenate([source[r, fixed:fixed + row[1]] for r, row in enumerate(rows)]),
             ])
         else:
             column = {'EVENT': 0, 'ACTION': 2, 'TRANSITION': 4}[axis]
