@@ -13,6 +13,18 @@
       102,
       134
     ],
+    "flags": [
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      17,
+      18,
+      20
+    ],
     "embedded": [
       0,
       1,
@@ -25,18 +37,6 @@
       15,
       16,
       19
-    ],
-    "flags": [
-      7,
-      8,
-      9,
-      10,
-      11,
-      12,
-      13,
-      17,
-      18,
-      20
     ]
   },
   "SEAT": {
@@ -58,6 +58,13 @@
       192,
       207
     ],
+    "flags": [
+      4,
+      5,
+      6,
+      13,
+      15
+    ],
     "embedded": [
       0,
       1,
@@ -75,13 +82,6 @@
       18,
       19,
       20
-    ],
-    "flags": [
-      4,
-      5,
-      6,
-      13,
-      15
     ]
   },
   "TILE": {
@@ -97,6 +97,14 @@
       68,
       71
     ],
+    "flags": [
+      2,
+      3,
+      7,
+      8,
+      14,
+      15
+    ],
     "embedded": [
       0,
       1,
@@ -108,14 +116,6 @@
       11,
       12,
       13
-    ],
-    "flags": [
-      2,
-      3,
-      7,
-      8,
-      14,
-      15
     ]
   },
   "EVENT": {
@@ -129,6 +129,12 @@
       82,
       87
     ],
+    "flags": [
+      3,
+      4,
+      5,
+      11
+    ],
     "embedded": [
       0,
       1,
@@ -138,12 +144,6 @@
       8,
       9,
       10
-    ],
-    "flags": [
-      3,
-      4,
-      5,
-      11
     ]
   },
   "TRANSITION": {
@@ -165,6 +165,10 @@
       218,
       231
     ],
+    "flags": [
+      4,
+      5
+    ],
     "embedded": [
       0,
       1,
@@ -182,86 +186,82 @@
       15,
       16,
       17
-    ],
-    "flags": [
-      4,
-      5
     ]
   },
   "tensors": {
     "ROUND_CATEGORY": {
-      "axis": "ROW",
       "width": 21,
+      "axis": "ROW",
       "element": "U8"
     },
     "ROUND_SCALAR": {
-      "axis": "ROW",
       "width": 1,
+      "axis": "ROW",
       "element": "BF16"
     },
     "SEAT_CATEGORY": {
-      "axis": "SEAT",
       "width": 21,
+      "axis": "SEAT",
       "element": "U8"
     },
     "SEAT_SCALAR": {
-      "axis": "SEAT",
       "width": 2,
+      "axis": "SEAT",
       "element": "BF16"
     },
     "TILE_CATEGORY": {
-      "axis": "TILE",
       "width": 16,
+      "axis": "TILE",
       "element": "U8"
     },
     "EVENT_CATEGORY": {
-      "axis": "EVENT",
       "width": 12,
+      "axis": "EVENT",
       "element": "U8"
     },
     "EVENT_SCALAR": {
-      "axis": "EVENT",
       "width": 1,
+      "axis": "EVENT",
       "element": "BF16"
     },
     "RELATION": {
-      "axis": "TOKEN",
       "width": 8,
+      "axis": "TOKEN",
       "element": "U8"
     },
     "TRANSITION_CATEGORY": {
-      "axis": "TRANSITION",
       "width": 18,
+      "axis": "TRANSITION",
       "element": "U8"
     },
     "TRANSITION_SCALAR": {
-      "axis": "TRANSITION",
       "width": 6,
+      "axis": "TRANSITION",
       "element": "BF16"
     },
     "TRANSITION_CODE": {
-      "axis": "TRANSITION",
       "width": 31,
+      "axis": "TRANSITION",
       "element": "U8"
     },
     "DISCARD_EXACT": {
-      "axis": "TRANSITION",
       "width": 8,
+      "axis": "TRANSITION",
       "element": "FP32"
     },
     "ACTION_COLUMN": {
-      "axis": "ACTION",
       "width": 6,
+      "axis": "ACTION",
       "element": "I32"
     },
     "ACTION_EXACT": {
-      "axis": "ACTION",
       "width": 9,
+      "axis": "ACTION",
       "element": "FP32"
     },
     "ROW_COLUMN": {
-      "axis": "ROW",
       "width": 7,
+      "axis": "ROW",
       "element": "I32"
     }
   },
