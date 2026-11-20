@@ -1,0 +1,11 @@
+epsilon_source=c3b4683dcc6c3dee29177c9f6e57f536078446d8
+djl_source=c06319c0d78892606daf2c2136cd73c24cf8c1dc
+djl_version=0.40.7-rocm-SNAPSHOT
+libtorch=2.11.0+cpu
+68d0ea67f380e57c6cb4b8c0e77362862a11ad4031a84d19c00c04fc537c0717  /workspace/eps3p/src/build/prism-3p/epsilon-prism-3p-1.0-SNAPSHOT-all.jar
+f1d4e3cd2c0ebc3dcd6113c07909308cb3bb3dfd24bae3150381662d8e4a0632  /workspace/eps3p/src/build/prism-3p/source-c3b4683.tar.gz
+2429cd9eea9a6808728877a3afda7ef03da3767d6dc440feab23c7bfdcdb9b18  /workspace/eps3p/src/build/prism-3p/epsilon-prism-3p-u3-v413/m0/weights.bin
+c636547ec3009f2d69c995688eb68bac00f9e404e8b2a8f2fc97112a07f0a6d7  /workspace/eps3p/src/.cache/prism3p/djl.tar.gz
+ee3f453f6c3e3d934339875d76a2b04d6a1731554c016fc82be1f4b8d1d4ae62  /workspace/eps3p/src/.cache/prism3p/libtorch.zip
+d7f5d5cf865a2902b70ff549b97586a7d3f234e016f041ab447ea740c7d66d1c  /workspace/eps3p/src/.cache/prism3p/jdk.tar.gz
+cc01b34cb13c34f43c2ab53024f4503526a5901423ef39c9ecd6004c8978a93e  /workspace/eps3p/src/.cache/prism3p/libtorch/lib/libdjl_torch.so
