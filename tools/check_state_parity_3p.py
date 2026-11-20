@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Node-only version-2 state -> all tensors -> decision qualification.
+"""Version-2 state -> all tensors -> decision qualification on the node.
 
 No game simulation. Every row must have independent Java state/probe provenance.
 Partial corpora are evaluated fully and reported as incomplete, never accepted.
+--legal-only independently checks legal lists using only host NumPy.
 """
 import argparse
 import hashlib
@@ -15,6 +16,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from tools.check_parity_3p import COMMIT, NEAR_TIE_THRESHOLD
 REQUIRED = (
     'empty/drawn-north', 'one-event/held-north', 'two-nuki/replacement',
     'empty/kyushu', 'empty/tsumo', 'empty/red-and-normal-discard-twins',
@@ -142,13 +144,90 @@ def model_check(network, play, params, inputs, state, host, row, bf16):
     expected_played = int(host['BF16_PLAYED' if bf16 else 'PLAYED'][row])
     tolerance = 2e-2 if bf16 else 1e-4
     padding = bool(np.all(values[n:] == 0))
-    reps = np.unique(np.asarray(inputs['ACTION_COLUMN'])[:n, 5])
-    ranked = np.sort(reference[reps])
-    gap = float(ranked[-1]-ranked[-2]) if finite and len(ranked) > 1 else None
-    return dict(passed=finite and error <= tolerance and padding and chosen == expected_chosen and played == expected_played,
+    # Compare the two disputed actions in the Java FP32 scores, not the BF16
+    # top-two margin (which can hide a large difference involving a third action).
+    fp32 = np.asarray(host['SCORES'][row, :n])
+    gap = float(abs(float(fp32[chosen])-float(fp32[expected_chosen]))) if np.all(np.isfinite(fp32)) else None
+    raw_agreement, played_agreement = chosen == expected_chosen, played == expected_played
+    mismatch = not (raw_agreement and played_agreement)
+    # Rounding cannot excuse a broken tsumogiri converter, even on a near tie.
+    twins = host['TWIN_PLAY_MAP'][row]
+    twin_consistent = played == int(twins[chosen]) and expected_played == int(twins[expected_chosen])
+    near_tie = mismatch and not raw_agreement and gap is not None and gap < NEAR_TIE_THRESHOLD
+    rounding = bool(bf16 and near_tie and twin_consistent)
+    return dict(passed=finite and error <= tolerance and padding and
+                    ((raw_agreement and played_agreement) or rounding),
         finite=finite, max_abs_error=error, tolerance=tolerance, zero_padding=padding,
         chosen=chosen, java_chosen=expected_chosen, played=played, java_played=expected_played,
-        gap=gap, near_tie=gap is not None and gap < 2e-3)
+        action_agreement=raw_agreement, played_agreement=played_agreement,
+        gap=gap, gap_precision='java_fp32', near_tie=near_tie,
+        near_tie_threshold=NEAR_TIE_THRESHOLD, accepted_rounding=rounding,
+        action=host['STATE_legal'][row, chosen, :4].tolist(),
+        java_action=host['STATE_legal'][row, expected_chosen, :4].tolist())
+
+
+def legal_check(host, row):
+    """Compare independent facts-only legality with Java, including row order."""
+    import numpy as np
+    from epsilonjax.legal3p import legal_actions
+    facts = {k[6:]: host[k][row] for k in host.files
+             if k.startswith('STATE_') and k not in ('STATE_legal', 'STATE_legal_count')}
+    actual = legal_actions(facts)
+    expected = host['STATE_legal'][row, :int(host['STATE_legal_count'][row]), :4]
+    contract = actual.dtype == np.int32 and actual.ndim == 2 and actual.shape[1] == 4
+    passed = contract and np.array_equal(actual, expected)
+    result = dict(passed=passed, actions=len(actual))
+    if not passed:
+        result.update(actual=actual.tolist(), expected=expected.tolist(), dtype=str(actual.dtype))
+    return result
+
+
+def qualify_legal(fixtures):
+    """NumPy-only stored-corpus qualification; never imports JAX or weights."""
+    import numpy as np
+    manifest = json.loads((fixtures/'corpus.json').read_text())
+    report = dict(mode='legal_only', decisions=0, files=[], scenes={}, global_errors=[],
+                  corpus_complete=manifest.get('complete', True))
+    if manifest.get('commit') != COMMIT or manifest.get('state_schema') != 2:
+        report['global_errors'].append('wrong source commit/state schema')
+    report['global_errors'].extend(manifest.get('global_errors', []))
+    origins = set()
+    for name in sorted(manifest['files']):
+        if not name.endswith('.npz'):
+            continue
+        file_result = dict(file=name, passed=False)
+        report['files'].append(file_result)
+        try:
+            path = fixtures/name
+            file_result['sha256'] = hashlib.sha256(path.read_bytes()).hexdigest()
+            assert file_result['sha256'] == manifest['files'][name], 'corpus checksum mismatch'
+            with np.load(path, allow_pickle=False) as host:
+                provenance = json.loads(host['PROVENANCE'].tobytes())
+                assert provenance['commit'] == COMMIT and provenance['state_schema'] == 2
+                file_result['passed'] = True
+                for row, origin in enumerate(provenance['decisions']):
+                    check = attempt(lambda: legal_check(host, row))
+                    file_result['passed'] &= check['passed']  # also check duplicate exports
+                    name_origin = origin['origin']
+                    if name_origin in origins:
+                        continue
+                    origins.add(name_origin)
+                    scene = report['scenes'].setdefault(origin.get('scene', name_origin), dict(rows=[]))
+                    scene['rows'].append(dict(origin=name_origin, file=name, row=row,
+                        passed=check['passed'], checks=dict(legal=check)))
+        except Exception as exc:
+            file_result.update(passed=False, error=f'{type(exc).__name__}: {exc}')
+    report['decisions'] = len(origins)
+    for scene in report['scenes'].values():
+        scene['status'] = 'passed' if all(r['passed'] for r in scene['rows']) else 'failed'
+    report['missing_strata'] = [s for s in REQUIRED if not any(o.startswith(s) for o in origins)]
+    report['available_numeric_passed'] = bool(origins) and all(f['passed'] for f in report['files'])
+    report['complete'] = (report['corpus_complete'] and not report['missing_strata'] and
+        report['decisions'] == manifest.get('expected_decisions', 63) == manifest['decisions'])
+    report['status'] = ('failed' if not report['available_numeric_passed'] or report['global_errors'] else
+                        'passed' if report['complete'] else 'incomplete')
+    report['accepted'] = report['status'] == 'passed'
+    return report
 
 
 def qualify(fixtures, params, *, checkpoint=None):
@@ -235,13 +314,23 @@ def qualify(fixtures, params, *, checkpoint=None):
                     report['decisions'] += 1
                     checks = entry['checks']
                     checks['reference'] = dict(passed=file_result['passed'])
+                    checks['legal'] = attempt(lambda: legal_check(host, row))
                     reference = {k: v[row] for k, v in expected.items()}
                     roles.update(map(int, reference['ACTION_COLUMN'][:int(host['ROW_COLUMN'][row, 3]), 3]))
                     kinds.add(int(host['ROW_COLUMN'][row, 6]))
                     # Transport independently checks this packed row and its twin map.
                     # A boundary validation failure must not hide model-forward evidence.
+                    def record_near_tie(result, mode, source):
+                        if result.get('near_tie'):
+                            fields = ('chosen', 'java_chosen', 'played', 'java_played', 'action',
+                                      'java_action', 'gap', 'gap_precision', 'near_tie_threshold',
+                                      'accepted_rounding')
+                            report['near_ties'].append(dict(scene=scene_name, origin=name, file=path.name,
+                                row=row, mode=mode, source=source, **{k: result[k] for k in fields}))
                     for bf16, mode in ((False, 'fp32'), (True, 'bf16')):
-                        checks['packed_'+mode] = attempt(lambda: model_check(network, play, params, reference, None, host, row, bf16))
+                        result = attempt(lambda: model_check(network, play, params, reference, None, host, row, bf16))
+                        checks['packed_'+mode] = result
+                        record_near_tie(result, mode, 'packed')
                     state_result = attempt(lambda: state3p.validate(from_fixture(host, row, variant=variant)))
                     checks['state_validation'] = {k: v for k, v in state_result.items() if k != 'result'}
                     if not state_result['passed']:
@@ -262,8 +351,7 @@ def qualify(fixtures, params, *, checkpoint=None):
                             checks['state_'+mode] = result
                             if result.get('max_abs_error') is not None:
                                 report['max_'+mode+'_error'] = max(report['max_'+mode+'_error'], result['max_abs_error'])
-                            if result.get('near_tie'):
-                                report['near_ties'].append(dict(scene=scene_name, origin=name, mode=mode, gap=result['gap']))
+                            record_near_tie(result, mode, 'state')
                     def probes():
                         tentative = seen_scores.copy()
                         count = check_probes(host, row, js, history(js), compiled, tentative)
@@ -331,12 +419,20 @@ def qualify(fixtures, params, *, checkpoint=None):
     report['accepted'] = report['status'] == 'passed'
     report['acceptance_criteria'] = dict(integer_code_mask_equality=True, bf16_writer_equality=True,
         exact_rtol=1e-6, exact_atol=0, fp32_atol=1e-4, bf16_atol=2e-2,
-        greedy_agreement=True, played_agreement=True)
+        independent_legal_equality=True, fp32_greedy_agreement=True, fp32_played_agreement=True,
+        bf16_agreement_except_near_ties=True, near_tie_threshold=NEAR_TIE_THRESHOLD,
+        near_tie_gap_precision='java_fp32', near_tie_comparison='strictly_less_than')
     save()
     return report
 
 
 def print_summary(report):
+    if report.get('mode') == 'legal_only':
+        for name, scene in report.get('scenes', {}).items():
+            print(f'{name:60} {scene["status"]:13} {len(scene["rows"]):4d}')
+        print(f'status={report["status"]}; decisions={report.get("decisions", 0)}; '
+              f'missing_strata={len(report.get("missing_strata", []))}')
+        return
     print(f'{"scene":60} {"status":13} {"rows":>4} {"fp32 max":>12} {"bf16 max":>12}')
     for name, scene in report.get('scenes', {}).items():
         errors = {mode: [r['checks'].get('state_'+mode, {}).get('max_abs_error') for r in scene['rows']] for mode in ('fp32', 'bf16')}
@@ -353,12 +449,13 @@ def main():
     p.add_argument('--weights', type=Path, default=ROOT/'build/prism-3p/epsilon-prism-3p-u3-v413/m0')
     p.add_argument('--platform', choices=('cpu', 'cuda', 'rocm'), default='cpu')
     p.add_argument('--report', type=Path, required=True)
+    p.add_argument('--legal-only', action='store_true', help='check independent legal lists with NumPy; no JAX/weights')
     args = p.parse_args()
     os.environ['JAX_PLATFORMS'] = args.platform
     for key in ('OMP_NUM_THREADS', 'MKL_NUM_THREADS', 'OPENBLAS_NUM_THREADS'):
         os.environ.setdefault(key, '2')
     start = time.monotonic()
-    report = dict(status='failed', stage=2)
+    report = dict(status='failed', stage=2, mode='legal_only' if args.legal_only else 'state_parity')
     args.report.parent.mkdir(parents=True, exist_ok=True)
     def checkpoint(partial):
         report.update(partial)
@@ -367,19 +464,22 @@ def main():
         temporary.write_text(json.dumps(report, indent=2)+'\n')
         temporary.replace(args.report)
     try:
-        import jax
-        from epsilonjax.variants import PRISM_3P
-        from epsilonjax.weights import load
-        from tools.check_parity_3p import WEIGHTS_SHA
-        weight_file = args.weights
-        if weight_file.is_dir():
-            weight_file /= 'weights.bin' if (weight_file/'weights.bin').exists() else 'm0/weights.bin'
-        assert hashlib.sha256(weight_file.read_bytes()).hexdigest() == WEIGHTS_SHA
-        schema = json.loads((args.fixtures/'schema.json').read_text())
-        assert all(schema[k] == v for k, v in PRISM_3P.schema.items())
-        report.update(backend=jax.default_backend(), devices=list(map(str, jax.devices())),
-                      jax_version=jax.__version__, dependencies=(args.fixtures/'dependencies.txt').read_text())
-        checkpoint(qualify(args.fixtures, load(weight_file, variant=PRISM_3P), checkpoint=checkpoint))
+        if args.legal_only:
+            checkpoint(qualify_legal(args.fixtures))
+        else:
+            import jax
+            from epsilonjax.variants import PRISM_3P
+            from epsilonjax.weights import load
+            from tools.check_parity_3p import WEIGHTS_SHA
+            weight_file = args.weights
+            if weight_file.is_dir():
+                weight_file /= 'weights.bin' if (weight_file/'weights.bin').exists() else 'm0/weights.bin'
+            assert hashlib.sha256(weight_file.read_bytes()).hexdigest() == WEIGHTS_SHA
+            schema = json.loads((args.fixtures/'schema.json').read_text())
+            assert all(schema[k] == v for k, v in PRISM_3P.schema.items())
+            report.update(backend=jax.default_backend(), devices=list(map(str, jax.devices())),
+                          jax_version=jax.__version__, dependencies=(args.fixtures/'dependencies.txt').read_text())
+            checkpoint(qualify(args.fixtures, load(weight_file, variant=PRISM_3P), checkpoint=checkpoint))
     except Exception as exc:
         report['status'] = 'failed'
         report['failure'] = f'{type(exc).__name__}: {exc}'

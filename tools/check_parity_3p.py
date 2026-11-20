@@ -17,6 +17,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 COMMIT = 'c3b4683dcc6c3dee29177c9f6e57f536078446d8'
 WEIGHTS_SHA = '2429cd9eea9a6808728877a3afda7ef03da3767d6dc440feab23c7bfdcdb9b18'
+# Documented in notes/prism-3p-stage1.md; stage 2 uses the same threshold.
+NEAR_TIE_THRESHOLD = 2e-3
 
 
 def check_transport(host):
@@ -99,7 +101,7 @@ def check_fixture(host, params, compiled, *, padded=False):
             representatives = np.unique(batch['ACTION_COLUMN'][r, :row[3], 5])
             ranked = np.sort(reference[r, representatives])
             gap = float(ranked[-1] - ranked[-2]) if len(ranked) > 1 else None
-            if gap is not None and gap < 2e-3:
+            if gap is not None and gap < NEAR_TIE_THRESHOLD:
                 result['near_ties'].append(dict(mode=mode, row=r, gap=gap,
                     origin=metadata['decisions'][r]['origin'], chosen=int(chosen[r]),
                     java_chosen=int(expected_chosen[r])))
