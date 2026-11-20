@@ -92,7 +92,8 @@ export OMP_NUM_THREADS=${OMP_NUM_THREADS:-2}
 export MKL_NUM_THREADS=${MKL_NUM_THREADS:-2}
 exporter=com.epsilon.prism.model.Export3P
 if [[ ${2:-} == --state ]]; then exporter=com.epsilon.prism.model.ExportState3P; fi
-"$JAVA_HOME/bin/java" --enable-native-access=ALL-UNNAMED -Xmx2g -cp "$cache/classes:$jar" "$exporter" "$model" "$out"
+export_status=0
+"$JAVA_HOME/bin/java" --enable-native-access=ALL-UNNAMED -Xmx2g -cp "$cache/classes:$jar" "$exporter" "$model" "$out" || export_status=$?
 # External dependency receipt accompanies the per-fixture Java provenance.
 {
   echo "epsilon_source=$commit"
@@ -101,4 +102,9 @@ if [[ ${2:-} == --state ]]; then exporter=com.epsilon.prism.model.ExportState3P;
   echo 'libtorch=2.11.0+cpu'
   sha256sum "$jar" "$assets/source-c3b4683.tar.gz" "$model/weights.bin" "$cache/djl.tar.gz" "$cache/libtorch.zip" "$cache/jdk.tar.gz" "$cache/libtorch/lib/libdjl_torch.so"
 } > "$out/dependencies.txt"
-echo "Reference fixtures ready: $out"
+if [[ $export_status == 0 ]]; then
+  echo "Reference fixtures ready: $out"
+else
+  echo "Export returned $export_status; available fixtures and diagnostics: $out" >&2
+fi
+exit "$export_status"

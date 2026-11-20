@@ -12,6 +12,11 @@ Desktop source checks passed: `python3 -m compileall -q epsilonjax tools tests`
 and `git diff --check`. The existing fixtures, `hand-shape-v4.bin`, v760
 `features.py`/`shape.py`, and `notes/prism-3p-parity.json` have no diff.
 
+Reviewer first node run, commit `d1ca82a`: Java compilation succeeded with
+seven upstream warnings. Corpus construction stopped on seat 1's refused ron
+in the pao script (old line 117), before export. The follow-up below is source
+reviewed and syntax checked only; it still requires the next node run.
+
 ## Files
 
 | File | Final change |
@@ -27,14 +32,15 @@ and `git diff --check`. The existing fixtures, `hand-shape-v4.bin`, v760
 | `epsilonjax/tokenizer3p.py` | All 15 3P inputs plus relation codes/masks/p0, physical-to-neural enum mapping, 31-key transitions, nuki transition, replacement draws-left reservation, wait-offered and riichi-declined-tsumo furiten. |
 | `epsilonjax/policy.py` | Descriptor propagation through single/batched state policy and transition buckets; 3P raw greedy index plus played opaque engine ID. V760 keeps raw-ID behavior. |
 | `tools/java/prism3p/Constructed3P.java` | Existing seven stage 1 recipes preserved; adds explicit RoundStart/dealer deal offsets, opaque-code choice, pass-claims helper for constructed stage 2 recipes. |
+| `tools/java/prism3p/Corpus3P.java` | Isolates all 40 recipes. Captures setup/capture/choice/coverage/export failures with 1-based choice-attempt step, refused action, seat, all offered slots/actions and complete pre-attempt seat/actor state. Step 0 is setup. Successful scene traces record offered and selected actions. |
 | `tools/java/prism3p/ConstructedState3P.java` | Stage 1 rows plus hand-written stage 2 walls/decisions: 63 distinct decisions and 21 real round endings expected. Deterministic ID-order completion of unspecified wall slots; no seeds, search or sampled play. |
-| `tools/java/prism3p/StateCoverage3P.java` | Assert actual engine facts for critical strata and all nine roles/five decision kinds, before writing fixtures. A mislabeled/unreachable recipe fails the export. |
+| `tools/java/prism3p/StateCoverage3P.java` | Assert engine facts inside each isolated scene; aggregate role/kind coverage is checked after every recipe has been attempted. A bad assertion fails its scene. |
 | `tools/java/prism3p/StateExport3P.java` | Rebased StateExport equivalent: only primitive engine observation state in version 2; NUKI handled separately from melds; source seats use `source.seat(author,3)`, never enum ordinals. Individual indicator red flags come from public SeatView physical IDs, since Observation retains only their aggregate suit mask. |
 | `tools/java/prism3p/ScoreProbe3P.java` | Rebased ScoreProbe equivalent: after-hand counts/melds/red/nuki, shape distances/ukeire/waits, all available wait/stance/method/red scores including base/han/fu/yakuman. Cross-checks `WaitScoring` against `WaitScores`. |
 | `tools/java/prism3p/Export3P.java` | Optional state/probe output shared with sibling exporter; original stage 1 entry point/output preserved. |
-| `tools/java/prism3p/ExportState3P.java` | Sibling state exporter, batches of at most eight rows, schema/provenance plus real ending receipts. A separate empty-event batch exercises that model branch. |
+| `tools/java/prism3p/ExportState3P.java` | Exports successful scenes independently, at most eight rows per file, checkpoints `scenes.json`/manifest, prints all-scene summary, then exits 1 for partial output. A separate empty-event batch exercises that model branch. Failed-scene captured prefixes are withheld. |
 | `tools/java/export_3p.sh` | Optional `--state` sibling entry point, compiles new helpers against pinned sources. Existing checksummed dependency bootstrap retained. |
-| `tools/check_state_parity_3p.py` | Strict no-skip node acceptance: state-derived tensors/masks/codes/exacts/p0, independent after-hand/shape/wait probes, FP32/BF16 scores and both decisions, coverage and ending/progression validation, report and nonzero failure exit. |
+| `tools/check_state_parity_3p.py` | Evaluates partial corpora per scene/row/phase. All tensor mismatches, wait probes, packed-input and state-derived FP32/BF16 results are independent checks. Checkpoints the report and continues after failures; incomplete coverage remains a nonzero, non-acceptance result. |
 | `tests/test_state3p.py` | Version rejection, restricted tiles/resource and fifth-copy North, visible/ura North scoring, payments/progression/ties, ring rotation, external vmap, pin/sou metamorphism and played twins. Explicit corpus env var makes missing fixtures fail. |
 | `notes/state-schema-3p.md` | Complete wire contract, enum namespaces, capacities, timing and policy interface. |
 | `notes/prism-3p-stage2.md` | This per-file report, commands, acceptance and corpus map. |
@@ -69,13 +75,16 @@ python3 -m venv .venv
 tools/java/export_3p.sh tests/fixtures/prism3p-state --state
 ```
 
-This writes `empty-state.npz`, `state-00.npz` through `state-07.npz`,
-`schema.json`, `dependencies.txt`, `corpus.json`, and `endings.json`. The corpus
-manifest pins output hashes and the Java helper source hashes; re-export after
-editing helpers. It does not regenerate
-`tests/fixtures/prism3p/`. Any illegal recipe, tile shortage, absent assertion,
-oracle disagreement or compile failure stops export. Do not replace a failed
-constructed recipe with a random walk.
+This writes `empty-state.npz`, `state-00-00.npz` through `state-39-00.npz`
+for successful scenes (failures leave gaps), `schema.json`, `dependencies.txt`,
+`corpus.json`, `scenes.json`, and `endings.json`. The manifest lists only this
+run's successful files and their hashes; stale or partly written NPZs are never
+loaded by the CLI. It pins Java helper source hashes as well. Re-export after
+editing helpers. The stage 1 fixture directory is untouched. All recipes are
+attempted before the exporter returns nonzero for a scene failure; the shell
+wrapper writes its dependency receipt even on this partial failure. Compiler
+or bootstrap failures still prevent a Java run. Failed recipes are not replaced
+with random play or a different legal action.
 
 3. Run stage 2 acceptance (5–20 minutes including initial JAX compilation):
 
@@ -84,6 +93,34 @@ constructed recipe with a random walk.
   --fixtures tests/fixtures/prism3p-state --platform cpu \
   --report notes/prism-3p-state-parity.json
 ```
+
+**Run this even when export returns nonzero.** In a shell/job using `set -e`,
+capture both exit codes so a partial export still receives numerical review:
+
+```sh
+export_status=0
+tools/java/export_3p.sh tests/fixtures/prism3p-state --state || export_status=$?
+parity_status=0
+.venv/bin/python tools/check_state_parity_3p.py \
+  --fixtures tests/fixtures/prism3p-state --platform cpu \
+  --report notes/prism-3p-state-parity.json || parity_status=$?
+printf 'export=%s parity=%s\n' "$export_status" "$parity_status"
+```
+
+The checker prints one summary row per scene. `available_numeric_passed=true`
+means all exported rows passed; `status=incomplete`/exit 1 means coverage is
+still incomplete. Only `status=passed`/exit 0 qualifies stage 2. It evaluates
+packed reference inputs even if state tokenization fails, and evaluates state
+forward scores even when a tensor comparison or wait probe fails. Its JSON
+report is checkpointed after each evaluated row/file. Inspect `scenes.json`
+for constructor/choice failures, and the parity JSON's `scenes` for numerical
+failures. Wall counters include public `live_left`, declared kans, extracted North,
+and revealed indicators, plus live/replacement draws counted from each observed
+wall decrement and draw event. Both refusing
+seat state and the current actor's state are included, with all three seats'
+counts/physical tiles/melds, riichi/furiten, waits/river, and last events.
+The [scene legality audit](#follow-up-scene-legality-audit-after-the-first-node-failure) derives every scripted choice,
+including the original pao river-furiten failure and repaired 1p/4p waits.
 
 4. Recheck stage 1 against its already checked-in fixture bytes (1–5 minutes):
 
@@ -185,3 +222,102 @@ The four host differences already recorded in `prism-3p-scope.md` remain for
 stage 3: ankan robbery, pao attribution after earlier ankan, missed riichi tsumo
 on kita, and temporary-furiten lifetime. This work reproduces the pinned Java
 features; it does not silently change a host engine's legal actions or rules.
+
+## Follow-up: scene legality audit after the first node failure
+
+The refused ron was **discard furiten, not missing yakuman**. In the old pao
+recipe, after white ankan, green pon and red pon, the concealed tail was
+`123p99s`. The forced post-pon discard was `9s`, leaving a `9s` tanki; the later
+`9s` ron was forbidden by `WinLegality.claimable` because the wait intersected
+seat 1's own river. With no response offered, the engine could advance to the
+next TURN. The recipe now starts with tail **`23p99s1z`**, discards **East** after
+red pon, and wins **1p** from the `1p/4p` wait. Its river is `8p,8s,East`, disjoint
+from both waits. Both child/dealer, ron/tsumo recipes use this tail; all still
+have one daisangen yakuman and the same pao/payments. A scene-local check also
+requires the ron wait to include 1p with neither missed-win nor river furiten.
+No production engine, legality/scoring rule, or action substitution was changed.
+
+The authorities below are pinned under
+`epsilon-mahjong/src/main/java/com/epsilon/mahjong/`:
+
+- `engine/Legal.java`: `turn`, `postCall`, `addKans`, `mayRiichi`,
+  `addRiichiDiscards`, `nineTerminals`, `addDiscards`. Turn discards must be
+  held and match red/tsumogiri selection; post-pon discards cannot be the called
+  kind. Ankan needs four copies, fewer than four existing kans, and live wall.
+  Nuki needs North/live wall, and in riichi must be the drawn North. Riichi
+  needs menzen, >=1,000 points, wall >=3, and a raw shape wait after discard.
+- `engine/WinLegality.java`: `ron`, `claimable`, `tsumo`, `setTsumo`, `pao`,
+  `liable`; a ron needs a shape wait, yaku, no missed-win flag, and no wait in the
+  entire own river. Tsumo does not test ron furiten. Nuki ron adds no chankan
+  han; added-kan ron does. Pao includes earlier ankan when counting dragon sets.
+- `engine/Steps.java`: `discard`, `call`, `ankan`, `kakan`, `nuki`.
+  A non-riichi own discard clears temporary missed-win furiten unless following
+  a reverse call; drawn North completing a riichi hand can be extracted but
+  then sets persistent missed-win furiten. Calls/kan/nuki alter physical tiles
+  exactly as the specified actions require.
+- `engine/Window.java`: `open`, `addRon`, `addCalls`, `finish`,
+  `closeWithoutRon`, `missed`. Every retained response decision has PASS. Empty
+  slots disappear; the engine advances automatically if all slots are empty.
+  Passing a shape wait sets missed-win even when it had no yaku.
+- `engine/Transitions.java`: `deal`, `afterKanOrNuki`; deal positions are offsets
+  from `(round % 3)`, which is exactly why the builder uses
+  `floorMod(absoluteSeat-round,3)`. All-pass kita clears ippatsu and reveals a
+  pending kan indicator before replacement. `Wall.rinshanPosition` supports
+  eight shared kan+nuki replacements at distinct positions.
+
+The following table has **one row per registered scene (40 total)**. `D(t)`
+means the explicitly specified ordinary discard of held tile t; `TD(t)` is
+that seat's just-drawn tile (matching its red flag). Every explicit/automatic
+`passResponses()` commit occurs only at RESPONSE/CHANKAN/NUKI_RESPONSE, where
+PASS is supplied by `Window.finish`. No unspecified call is taken. Walls use
+only the recorded streams and physical-ID fill; no search or sampled decisions.
+All stated hands contain 13 dealt tiles; no type exceeds four physical copies.
+For quad 9m, initial indicator 1m is used; other initial indicators are 9m except
+North-bonus's West. Normal 5p/5s counts exclude their one red copy.
+
+| Scene | Legality of every scripted choice / captured decision |
+| --- | --- |
+| `north` | Initial drawn North and subsequent held North are each present on non-riichi TURN with wall 54/53; NUKI is legal; opponents are not North-tenpai, so replacements 9s/E return TURN. The initial quad 1p permits ankan; discarding White gives 6s/9s tenpai for riichi. |
+| `kyushu` | Capture only: all 13 distinct terminals/honors are dealt, first draw 2p, no interruption or own discard; `nineTerminals` permits kyushu. |
+| `tsumo` | Capture only: drawn 1s completes `123456789p111s33z`; closed tsumo/ittsu and initial-draw yakuman supply yaku, with no earlier river. |
+| `twins` | Capture only: held red 5p and held plain 5p plus drawn plain 5p permit red tedashi, plain tedashi and plain tsumogiri; no physical fifth 5p is used. |
+| `pon` | Seat 0's D(1m) is held, not drawn North; seat 1 holds two 1m on RESPONSE, is not in riichi, and wall is live; PON consumes them and leaves legal non-1m POST_CALL discards. No win is scripted. |
+| `nuki-ron` | TD(9p), riichi TD(S), TD(8p) are the recorded draws; seat 1 remains closed on E/N shanpon with >=1,000 points/wall>=3. Its river S misses both waits, opponents never pass E/N, and riichi supplies North-ron yaku after seat 0 extracts its recorded drawn North. |
+| `kakan` | D(E), TD(2p), PON(2p), D(S), TD(8p), TD(E), KAKAN(2p) each use held/recorded tiles in TURN/RESPONSE/POST_CALL order; actor 0's pon receives its fourth 2p. Seat 2's 2p/5p wait has no ordinary-ron yaku on the earlier 2p, but its own later TD(E) clears temporary furiten; its river E misses both waits, and chankan supplies ron yaku. |
+| `two-north-rons` | Seat 0 holds the drawn North and can extract on TURN. Seats 1/2 each hold four sets plus a North singleton, with empty rivers/no missed wins; seat 1 has round-East triplet yaku and seat 2 has own-West triplet yaku. Both RON choices are legal at the same NUKI_RESPONSE. |
+| `red-pon` | Seat 0's held plain 5p D is not its drawn 8s. Seat 1 has red 5p plus two plain copies, so both PON selections are offered; AKA PON consumes red+plain, and POST_CALL retains non-5p discards. |
+| `daiminkan` | Seat 0 D(1p) is held rather than drawn 2p; seat 1 holds the other three 1p, is not in riichi, and live wall/kans permit DAIMINKAN. Replacement North permits NUKI on TURN; no opponent waits North, so the pending indicator is revealed and 7s replaces it. |
+| `ippatsu` | Recorded TD(9p), riichi TD(S), TD(8p) leave seat 1 on E/N with river S and no missed E/N. Seat 0's drawn-North NUKI permits its riichi/ippatsu ron; explicit PASS is legal and clears ippatsu before 5s replacement. |
+| `riichi-north` | Riichi TD(S) leaves E/N tenpai; other TD(8p)/TD(9p) miss the waits. Drawn North completes a riichi tsumo but may legally be extracted; no wait-preservation test applies to nuki. `Steps.nuki` sets persistent missed-win furiten before 5s replacement. |
+| `north-bonus` | First drawn North is held on TURN and can be extracted while not in riichi, even though initial tsumo was possible. Opponents have no North wait; 1s replacement returns TURN with two held North plus one extraction. West indicator supplies North dora; bonuses alone are never used as ron yaku. |
+| `pending-dora` | D(E), TD(2p), PON(2p), D(S) use held tiles; optional South daiminkan responses PASS. TD(8p), TD(E) restore the planned turns; the latter clears seat 2's earlier temporary 2p furiten. KAKAN uses the fourth 2p; its chankan response PASS yields North replacement. NUKI is legal; seat 1 has South-triplet yaku, North tanki and river 2p/8p, so its North RON/PASS response is valid before the pending indicator flips. |
+| `eight-replacements` | Four NUKI choices each hold the current drawn North and have live wall. Replacement 2p, then 3p/4p, makes each next 1p/2p/3p/4p ankan a held quad with existing kans 0/1/2/3; all four belong to one player, avoiding multi-player four-kan abort. Eight replacements reduce wall 54 to 46. |
+| `fifth-copy-north` | Three non-riichi NUKI choices remove held North and draw recorded 1s copies, giving four 1s and one North after the third. Discarding 1s leaves four sets plus North singleton; raw `addRiichiDiscards` permits riichi despite the fifth-copy wait after counting three extractions. Only NUKI, not riichi, is scripted. |
+| `restricted-man/shape-0` | Capture only: four 1m/two 9m and drawn 8p are physically available; 9m indicator is the third 9m. Initial TURN ordinary discards are held. |
+| `restricted-man/shape-1` | Capture only: two 1m/four 9m and drawn 8p; the indicator is deliberately 1m, avoiding a fifth 9m. Initial TURN has held discards. |
+| `restricted-man/shape-2` | Capture only: terminal pairs, pin/sou pairs and single White plus drawn 8p; 9m indicator is the third copy. Initial TURN has held discards. |
+| `near-haitei` | Every normal draw is immediately TD with its actual red flag; claims PASS, preserving all dealt hands. ID-order fill puts 48 remaining suited/man tiles before East, so draw 49 is seat 0's East with wall 6. Held-North NUKI returns recorded North with wall 5. Riichi D(E) is now non-tsumogiri, held/closed, affordable, and leaves E/N tenpai; discard furiten is allowed for a riichi declaration. |
+| `pao/earlier-ankan/child-tsumo-two-honba` | Round 0 prefix TD(7p), then seat 1 white ankan, D(8p), green pon/D(8s), red pon/D(E), and opponent TD(2p), TD(3s) use held/recorded tiles with allowed post-pon discards. Draw 1p completes `123p99s` behind three dragon sets: daisangen enables TSUMO; earlier white ankan counts and seat 2's red feed is liable. |
+| `pao/earlier-ankan/child-split-ron-two-honba` | Same child sequence through D(E), then seat 2 TD(2p) and seat 0 TD(1p); seat 1 waits 1p/4p with river 8p/8s/E, no missed wait, and daisangen yaku. RON is legal, with discarder 0 different from liable seat 2. |
+| `pao/earlier-ankan/dealer-tsumo-two-honba` | Round 1 deals to dealer/seat 1 first, so no seat-0 prefix is needed; all subsequent white-kan/green-pon/red-pon/discard choices are the same held tiles as the child scene. Recorded 1p completes daisangen for legal dealer TSUMO. |
+| `pao/earlier-ankan/dealer-split-ron-two-honba` | Round 1 begins at seat 1; after the same calls and junk discards, wait 1p/4p is disjoint from river 8p/8s/E and no earlier 1p/4p was passed. Seat 0's TD(1p) supplies a legal daisangen RON with seat 2 liable. |
+| `progression/round-5/case-0/winner-0` | Dealer 2 TD(8p), seat 0 TD(8s), seat 1 TD(9p), dealer TD(7p) are recorded; seat 0 draws 3z to complete its West triplet/E pair, closed tsumo supplies yaku, and its own prior discard excludes first-draw yakuman. Points 39k/33k/33k are irrelevant to win legality. |
+| `progression/round-5/case-0/winner-2` | Recorded TD(8p), TD(8s), TD(9p), then dealer 2 draws 3z to complete West triplet/E pair; closed tsumo is legal after its first discard, with no ron-furiten restriction. |
+| `progression/round-5/case-1/winner-0` | Same four recorded TD choices and closed 3z TSUMO as winner-0 case 0; equal 35k starting points affect ranks/progression only. |
+| `progression/round-5/case-1/winner-2` | Same three recorded TD choices and closed dealer 3z TSUMO as winner-2 case 0; all 35k scores preserve win legality. |
+| `progression/round-5/case-2/winner-0` | Same four TD choices and closed 3z TSUMO; the winner's 100 starting points prohibit riichi but do not prohibit ordinary discards or tsumo. |
+| `progression/round-5/case-2/winner-2` | Same three TD choices and closed dealer 3z TSUMO; seat 0's 100 points do not affect offered actions, and its bust is judged only after settlement. |
+| `progression/round-5/case-3/winner-0` | Same four TD choices and closed 3z TSUMO; 40k/40k/25k starting ties affect ranking, not hand legality. |
+| `progression/round-5/case-3/winner-2` | Same three TD choices and closed dealer 3z TSUMO; the tied other seats preserve legal choices and remain a progression/rank case. |
+| `progression/round-8/case-0/winner-0` | Same four held, recorded TD choices followed by closed 3z TSUMO; West round additionally makes the completed West triplet yakuhai. Own prior discard excludes first-draw yakuman. |
+| `progression/round-8/case-0/winner-2` | Same three held TD choices followed by closed dealer 3z TSUMO; West-round yakuhai and menzen tsumo supply yaku, independently of target/progression logic. |
+| `progression/round-8/case-1/winner-0` | Same four TD choices/closed 3z TSUMO, with West-triplet round yaku; equal 35k scores affect only ranks and continuation. |
+| `progression/round-8/case-1/winner-2` | Same three TD choices/dealer 3z TSUMO, with West-triplet round yaku; no legality depends on the equal starting scores. |
+| `progression/round-8/case-2/winner-0` | Same four TD choices/closed 3z TSUMO; West-triplet yaku is present and a 100-point winner may still tsumo. |
+| `progression/round-8/case-2/winner-2` | Same three TD choices/dealer 3z TSUMO; West-triplet yaku is present, and seat 0's later bust is a settlement result, not a pre-win illegality. |
+| `progression/round-8/case-3/winner-0` | Same four TD choices/closed 3z TSUMO; West-triplet yaku is present and raw-score ties do not alter legal actions. |
+| `progression/round-8/case-3/winner-2` | Same three TD choices/dealer 3z TSUMO; West-triplet yaku is present and the tied other seats test final-kyoku dealer continuation. |
+
+All successful cases remain independent Java engine fixtures. A source proof is
+not a replacement for the next node run: the new per-step offered/selected
+trace and failure snapshots establish whether each asserted recipe was reached.

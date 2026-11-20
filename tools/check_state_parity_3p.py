@@ -3,7 +3,7 @@
 """Node-only version-2 state -> all tensors -> decision qualification.
 
 No game simulation. Every row must have independent Java state/probe provenance.
-An absent/incomplete corpus fails; nothing is silently skipped.
+Partial corpora are evaluated fully and reported as incomplete, never accepted.
 """
 import argparse
 import hashlib
@@ -32,31 +32,6 @@ REQUIRED = (
     'pao/earlier-ankan/child-split-ron', 'pao/earlier-ankan/dealer-split-ron',
     *(f'progression/round-{r}/case-{c}/winner-{w}' for r in (5, 8) for c in range(4) for w in (0, 2)),
 )
-
-
-def assert_tensors(actual, expected):
-    import numpy as np
-    from epsilonjax.variants import PRISM_3P
-    stats = {}
-    for name in PRISM_3P.schema['tensors']:
-        a, b = np.asarray(actual[name]), np.asarray(expected[name])
-        if name == 'ROW_COLUMN':
-            b = b.copy(); b[[0, 2, 4]] = 0
-        assert np.all(np.isfinite(a)), name + ': nonfinite'
-        if name.endswith('_EXACT'):
-            np.testing.assert_allclose(a, b, rtol=1e-6, atol=0, err_msg=name)
-            rel = np.abs(a.astype(float)-b)/np.maximum(np.abs(b), 1e-30)
-            stats[name] = dict(max_abs=float(np.max(np.abs(a-b), initial=0)),
-                               max_rel=float(np.max(rel, initial=0)))
-        else:
-            np.testing.assert_array_equal(a, b, err_msg=name)
-    for name in ('TOKEN_MASK', 'ACTION_MASK', 'TRANSITION_MASK'):
-        np.testing.assert_array_equal(actual[name], expected[name], err_msg=name)
-    mask = np.asarray(actual['TOKEN_MASK'])
-    pair = mask[:, None] & mask[None, :]
-    np.testing.assert_array_equal(np.asarray(actual['RELATION_CODES'])[pair], expected['RELATION_CODES'][pair])
-    np.testing.assert_allclose(actual['PRIOR'], expected['PRIOR'], rtol=1e-6, atol=0)
-    return stats
 
 
 def check_probes(host, row, s, h, compiled, seen):
@@ -95,10 +70,9 @@ def check_probes(host, row, s, h, compiled, seen):
         riichi = int(host['PROBE_RIICHI'][row, t])
         for tile in np.flatnonzero(w):
             key = (c.tobytes(), meld.tobytes(), owned_red.tobytes(), nuki, riichi, int(tile),
-                   np.asarray(h['dora']).tobytes(), int(s['round'][2]), int(s['round'][3]))
+                   np.asarray(h['dora']).tobytes(), int(s['round'][2]), int(s['round'][3]), bool(h['unseen_red'][tile]))
             if key in seen:
                 continue
-            seen.add(key)
             actual = np.asarray(compiled['score'](jnp.asarray(c)+(jnp.arange(34) == tile), meld,
                 tile, h['dora'], owned_red, 27+(-s['round'][2]) % 3, 27+s['round'][3]//3,
                 riichi, nuki=nuki))
@@ -108,10 +82,74 @@ def check_probes(host, row, s, h, compiled, seen):
                     np.testing.assert_array_equal(actual[stance, :, red_win], expected[stance, :, red_win],
                         err_msg=f'wait oracle row={row} transition={t} tile={tile} stance={stance} red={red_win}')
                     samples += 2
+            seen.add(key)
     return samples
 
 
-def qualify(fixtures, params):
+def attempt(function):
+    """A failed phase records evidence and leaves later phases/scenes runnable."""
+    try:
+        value = function()
+        if isinstance(value, dict) and 'passed' in value:
+            return value
+        return dict(passed=True, result=value)
+    except Exception as exc:
+        return dict(passed=False, error=f'{type(exc).__name__}: {exc}')
+
+
+def tensor_checks(actual, expected):
+    import numpy as np
+    from epsilonjax.variants import PRISM_3P
+    checks = {}
+    names = (*PRISM_3P.schema['tensors'], 'TOKEN_MASK', 'ACTION_MASK', 'TRANSITION_MASK', 'RELATION_CODES', 'PRIOR')
+    for name in names:
+        def compare():
+            a, b = np.asarray(actual[name]), np.asarray(expected[name])
+            if name == 'ROW_COLUMN':
+                b = b.copy(); b[[0, 2, 4]] = 0
+            if name == 'RELATION_CODES':
+                mask = np.asarray(expected['TOKEN_MASK'])
+                pair = mask[:, None] & mask[None, :]
+                a, b = a[pair], b[pair]
+            if a.shape != b.shape:
+                raise AssertionError(f'{name}: shape {a.shape} != {b.shape}')
+            finite = bool(np.all(np.isfinite(a)) and np.all(np.isfinite(b)))
+            exact = name.endswith('_EXACT') or name == 'PRIOR'
+            same = np.isclose(a, b, rtol=1e-6, atol=0) if exact else a == b
+            diff = np.abs(a.astype(float)-b.astype(float))
+            bad = np.argwhere(~same)[:8]
+            return dict(passed=finite and bool(np.all(same)), finite=finite,
+                elements=int(a.size), equal=int(np.sum(a == b)),
+                max_abs=float(np.max(diff, initial=0)),
+                max_rel=float(np.max(diff/np.maximum(np.abs(b), 1e-30), initial=0)) if exact else 0.,
+                examples=[dict(index=i.tolist(), actual=float(a[tuple(i)]), expected=float(b[tuple(i)])) for i in bad])
+        checks[name] = attempt(compare)
+    return dict(passed=all(c['passed'] for c in checks.values()), tensors=checks)
+
+
+def model_check(network, play, params, inputs, state, host, row, bf16):
+    import numpy as np
+    output = network(params, inputs, bf16)
+    n, chosen = int(state['legal_count']), int(output.chosen)
+    reference = host['BF16_SCORES' if bf16 else 'SCORES'][row, :n]
+    values = np.asarray(output.scores)
+    finite = bool(np.all(np.isfinite(values)) and np.all(np.isfinite(reference)))
+    error = float(np.max(np.abs(values[:n]-reference))) if finite else None
+    played = int(play(state, chosen))
+    expected_chosen = int(host['BF16_CHOSEN' if bf16 else 'CHOSEN'][row])
+    expected_played = int(host['BF16_PLAYED' if bf16 else 'PLAYED'][row])
+    tolerance = 2e-2 if bf16 else 1e-4
+    padding = bool(np.all(values[n:] == 0))
+    reps = np.unique(np.asarray(inputs['ACTION_COLUMN'])[:n, 5])
+    ranked = np.sort(reference[reps])
+    gap = float(ranked[-1]-ranked[-2]) if len(ranked) > 1 else None
+    return dict(passed=finite and error <= tolerance and padding and chosen == expected_chosen and played == expected_played,
+        finite=finite, max_abs_error=error, tolerance=tolerance, zero_padding=padding,
+        chosen=chosen, java_chosen=expected_chosen, played=played, java_played=expected_played,
+        gap=gap, near_tie=gap is not None and gap < 2e-3)
+
+
+def qualify(fixtures, params, *, checkpoint=None):
     import jax
     import jax.numpy as jnp
     import numpy as np
@@ -131,79 +169,174 @@ def qualify(fixtures, params):
         layout=jax.jit(lambda s: actions.layout(s, 352, variant=variant)),
         analyze=jax.jit(shape3p.analyze), fixed=jax.jit(lambda m: scoring.meld_counts(m).sum(0)),
         score=jax.jit(lambda *a, **kw: scoring.score_completed(*a, **kw, variant=variant)))
-    report = dict(decisions=0, wait_score_samples=0, coverage={}, files=[], near_ties=[],
-                  max_fp32_error=0., max_bf16_error=0., max_exact_relative_error=0.)
-    origins, seen_scores, roles, kinds = set(), set(), set(), set()
+    report = dict(status='running', decisions=0, wait_score_samples=0, coverage={}, files=[], scenes={},
+                  global_errors=[], near_ties=[], max_fp32_error=0., max_bf16_error=0., max_exact_relative_error=0.)
     manifest = json.loads((fixtures/'corpus.json').read_text())
-    assert manifest['commit'] == COMMIT and manifest['state_schema'] == 2
-    for name, digest in manifest['files'].items():
-        assert hashlib.sha256((fixtures/name).read_bytes()).hexdigest() == digest, name + ': corpus checksum'
+    if manifest.get('commit') != COMMIT or manifest.get('state_schema') != 2:
+        report['global_errors'].append('wrong source commit/state schema')
+    report['corpus_complete'] = manifest.get('complete', True)
+    report['global_errors'].extend(manifest.get('global_errors', []))
     for name, digest in manifest['helper_sources'].items():
-        assert hashlib.sha256((ROOT/name).read_bytes()).hexdigest() == digest, name + ': re-export after helper changes'
+        try:
+            if hashlib.sha256((ROOT/name).read_bytes()).hexdigest() != digest:
+                report['global_errors'].append(name+': re-export after helper changes')
+        except OSError as exc:
+            report['global_errors'].append(name+': '+str(exc))
+    hashes = {}
+    for name, digest in manifest['files'].items():
+        try:
+            hashes[name] = hashlib.sha256((fixtures/name).read_bytes()).hexdigest()
+            if hashes[name] != digest:
+                report['global_errors'].append(name+': corpus checksum mismatch')
+        except OSError as exc:
+            report['global_errors'].append(name+': '+str(exc))
+    for scene in manifest.get('scene_results', []):
+        report['scenes'][scene['scene']] = dict(status='pending', rows=[], files=scene.get('files', []),
+            construction={k: scene[k] for k in ('status', 'phase', 'error', 'step_index', 'seat',
+                'refused_choice', 'decision_kind', 'legal_actions', 'exported_rows') if k in scene},
+            diagnostics='scenes.json')
+    origins, seen_scores, roles, kinds = set(), set(), set(), set()
     paths = sorted(fixtures/name for name in manifest['files'] if name.endswith('.npz'))
-    assert paths, 'missing stage 2 state corpus'
+    if not paths:
+        report['global_errors'].append('no exported state decisions; inspect scenes.json')
+
+    def save():
+        if checkpoint is not None:
+            checkpoint(report)
+
     for path in paths:
-        with np.load(path, allow_pickle=False) as host:
-            metadata = json.loads(host['PROVENANCE'].tobytes())
-            assert metadata['commit'] == COMMIT and metadata['weights_sha256'] == WEIGHTS_SHA
-            assert metadata['state_schema'] == 2
-            check_transport(host)
-            expected = from_host(host, variant=variant, events=128, actions=32, transitions=352)
-            report['files'].append(dict(file=path.name, sha256=hashlib.sha256(path.read_bytes()).hexdigest()))
-            for row, origin in enumerate(metadata['decisions']):
-                name = origin['origin']
-                if name in origins:
-                    continue
-                origins.add(name)
-                s = state3p.validate(from_fixture(host, row, variant=variant))
-                js = jax.tree.map(jnp.asarray, s)
-                actual = encode(js)
-                stats = assert_tensors(actual, {k: v[row] for k, v in expected.items()})
-                report['max_exact_relative_error'] = max(report['max_exact_relative_error'], *(x['max_rel'] for x in stats.values()))
-                h = history(js)
-                report['wait_score_samples'] += check_probes(host, row, js, h, compiled, seen_scores)
-                roles.update(map(int, np.asarray(actual['ACTION_COLUMN'])[:s['legal_count'], 3]))
-                kinds.add(int(s['round'][0]))
-                for bf16 in (False, True):
-                    output = network(params, actual, bf16)
-                    n, chosen = int(s['legal_count']), int(output.chosen)
-                    reference = host['BF16_SCORES' if bf16 else 'SCORES'][row, :n]
-                    values = np.asarray(output.scores)
-                    assert np.all(np.isfinite(values)) and np.all(values[n:] == 0)
-                    error = float(np.max(np.abs(values[:n]-reference)))
-                    mode = 'bf16' if bf16 else 'fp32'
-                    report['max_'+mode+'_error'] = max(report['max_'+mode+'_error'], error)
-                    assert error <= (2e-2 if bf16 else 1e-4), f'{name}: {mode} scores {error}'
-                    assert chosen == int(host['BF16_CHOSEN' if bf16 else 'CHOSEN'][row]), name + ': greedy'
-                    assert int(play(js, chosen)) == int(host['BF16_PLAYED' if bf16 else 'PLAYED'][row]), name + ': played'
-                    reps = np.unique(np.asarray(actual['ACTION_COLUMN'])[:n, 5])
-                    ranked = np.sort(reference[reps])
-                    if len(ranked) > 1 and ranked[-1]-ranked[-2] < 2e-3:
-                        report['near_ties'].append(dict(scene=name, mode=mode, gap=float(ranked[-1]-ranked[-2])))
-                report['decisions'] += 1
-    assert roles == set(range(9)) and kinds == set(range(5)), (roles, kinds)
-    assert report['decisions'] == manifest['decisions'] == 63
+        file_result = dict(file=path.name, sha256=hashes.get(path.name), passed=False)
+        report['files'].append(file_result)
+        try:
+            with np.load(path, allow_pickle=False) as host:
+                metadata = json.loads(host['PROVENANCE'].tobytes())
+                def provenance():
+                    assert metadata['commit'] == COMMIT and metadata['weights_sha256'] == WEIGHTS_SHA
+                    assert metadata['state_schema'] == 2
+                    assert metadata['inputSchema'] == variant.schema['inputSchema']
+                    assert metadata['headSchema'] == variant.head_schema
+                file_result['provenance'] = attempt(provenance)
+                file_result['transport'] = attempt(lambda: (check_transport(host), None)[1])
+                file_result['passed'] = (hashes.get(path.name) == manifest['files'][path.name] and
+                    file_result['provenance']['passed'] and file_result['transport']['passed'])
+                expected = from_host(host, variant=variant, events=128, actions=32, transitions=352)
+                for row, origin in enumerate(metadata['decisions']):
+                    name = origin['origin']
+                    if name in origins:
+                        continue
+                    origins.add(name)
+                    scene_name = origin.get('scene', name)
+                    scene = report['scenes'].setdefault(scene_name, dict(status='pending', rows=[], files=[]))
+                    entry = dict(origin=name, file=path.name, row=row, step_index=origin.get('step_index'),
+                                 kind=origin['kind'], passed=False, checks={})
+                    scene['rows'].append(entry)
+                    report['decisions'] += 1
+                    checks = entry['checks']
+                    checks['reference'] = dict(passed=file_result['passed'])
+                    reference = {k: v[row] for k, v in expected.items()}
+                    roles.update(map(int, reference['ACTION_COLUMN'][:int(host['ROW_COLUMN'][row, 3]), 3]))
+                    kinds.add(int(host['ROW_COLUMN'][row, 6]))
+                    state_result = attempt(lambda: state3p.validate(from_fixture(host, row, variant=variant)))
+                    checks['state_validation'] = {k: v for k, v in state_result.items() if k != 'result'}
+                    if not state_result['passed']:
+                        entry['passed'] = False
+                        save()
+                        continue
+                    js = jax.tree.map(jnp.asarray, state_result['result'])
+                    # Packed-input inference still runs when feature generation or its probes fail.
+                    for bf16, mode in ((False, 'fp32'), (True, 'bf16')):
+                        checks['packed_'+mode] = attempt(lambda: model_check(network, play, params, reference, js, host, row, bf16))
+                    encoded = attempt(lambda: encode(js))
+                    checks['tokenize'] = {k: v for k, v in encoded.items() if k != 'result'}
+                    if encoded['passed']:
+                        actual = encoded['result']
+                        checks['tensors'] = tensor_checks(actual, reference)
+                        for stat in checks['tensors']['tensors'].values():
+                            if stat.get('max_rel') is not None:
+                                report['max_exact_relative_error'] = max(report['max_exact_relative_error'], stat['max_rel'])
+                        for bf16, mode in ((False, 'fp32'), (True, 'bf16')):
+                            result = attempt(lambda: model_check(network, play, params, actual, js, host, row, bf16))
+                            checks['state_'+mode] = result
+                            if result.get('max_abs_error') is not None:
+                                report['max_'+mode+'_error'] = max(report['max_'+mode+'_error'], result['max_abs_error'])
+                            if result.get('near_tie'):
+                                report['near_ties'].append(dict(scene=scene_name, origin=name, mode=mode, gap=result['gap']))
+                    def probes():
+                        tentative = seen_scores.copy()
+                        count = check_probes(host, row, js, history(js), compiled, tentative)
+                        seen_scores.update(tentative)
+                        return count
+                    checks['wait_probes'] = attempt(probes)
+                    if checks['wait_probes']['passed']:
+                        report['wait_score_samples'] += checks['wait_probes']['result']
+                    entry['passed'] = all(c['passed'] for c in checks.values())
+                    save()
+        except Exception as exc:
+            file_result['passed'] = False
+            file_result['error'] = f'{type(exc).__name__}: {exc}'
+            for scene in report['scenes'].values():
+                if path.name in scene.get('files', []):
+                    scene.setdefault('file_errors', []).append(file_result['error'])
+        save()
+
+    report['missing_strata'] = []
     for required in REQUIRED:
         matching = sorted(o for o in origins if o.startswith(required))
-        assert matching, 'missing required constructed stratum: ' + required
         report['coverage'][required] = matching
-    assert report['wait_score_samples'] > 0
-    endings = json.loads((fixtures/'endings.json').read_text())
-    assert len(endings) == 21
-    for end in endings:
-        if end['scene'].startswith('pao/') and '-tsumo-' in end['scene']:
-            assert end['delta'][1] == (32400 if '/dealer-' in end['scene'] else 24400), end
-        r = np.zeros(15, np.int32)
-        r[2:5] = end['before_round'] % 3, end['before_round'], end['before_honba']
-        after = jnp.array(end['before_scores']) + jnp.array(end['delta'])
-        scores, kyoku, honba, deposits, over = features3p.next_round(after, r, end['dealer_outcome'], win=True)
-        np.testing.assert_array_equal(scores, end['scores'])
-        assert (int(kyoku), int(honba), bool(over), int(deposits)) == (end['round'], end['honba'], end['game_over'], 0), end
-    report['endings'] = endings
-    report['acceptance'] = dict(integer_code_mask_equality=True, bf16_writer_equality=True,
+        if not matching:
+            report['missing_strata'].append(required)
+    report['roles'], report['kinds'] = sorted(roles), sorted(kinds)
+    report['endings'] = []
+    try:
+        endings = json.loads((fixtures/'endings.json').read_text())
+        for end in endings:
+            def check_end():
+                if end['scene'].startswith('pao/') and '-tsumo-' in end['scene']:
+                    assert end['delta'][1] == (32400 if '/dealer-' in end['scene'] else 24400), end
+                r = np.zeros(15, np.int32)
+                r[2:5] = end['before_round'] % 3, end['before_round'], end['before_honba']
+                after = jnp.array(end['before_scores']) + jnp.array(end['delta'])
+                scores, kyoku, honba, deposits, over = features3p.next_round(after, r, end['dealer_outcome'], win=True)
+                np.testing.assert_array_equal(scores, end['scores'])
+                assert (int(kyoku), int(honba), bool(over), int(deposits)) == (end['round'], end['honba'], end['game_over'], 0), end
+            result = dict(scene=end['scene'], **attempt(check_end))
+            report['endings'].append(result)
+            scene = report['scenes'].setdefault(end['scene'], dict(status='pending', rows=[], files=[]))
+            scene.setdefault('ending_checks', []).append(result)
+    except Exception as exc:
+        report['global_errors'].append('endings: '+str(exc))
+
+    rows = [r for s in report['scenes'].values() for r in s['rows']]
+    report['available_numeric_passed'] = bool(rows) and all(r['passed'] for r in rows) and all(f['passed'] for f in report['files']) and all(e['passed'] for e in report['endings'])
+    for scene in report['scenes'].values():
+        built = scene.get('construction', {})
+        failed = built.get('status') == 'failed' or scene.get('file_errors') or any(not r['passed'] for r in scene['rows']) or any(not e['passed'] for e in scene.get('ending_checks', []))
+        scene['status'] = 'failed' if failed else 'passed' if scene['rows'] else 'not_exported'
+    counts_complete = (report['decisions'] == manifest.get('expected_decisions', 63) == manifest['decisions'] and
+        len(report['endings']) == manifest.get('expected_endings', 21) and
+        (not manifest.get('scene_results') or len(report['scenes']) == manifest.get('expected_scenes', 40)))
+    report['complete'] = (report['corpus_complete'] and counts_complete and not report['missing_strata'] and
+        roles == set(range(9)) and kinds == set(range(5)) and bool(report['wait_score_samples']) and
+        all(s['status'] == 'passed' for s in report['scenes'].values()))
+    report['status'] = ('failed' if not report['available_numeric_passed'] or report['global_errors'] else
+                        'passed' if report['complete'] else 'incomplete')
+    report['accepted'] = report['status'] == 'passed'
+    report['acceptance_criteria'] = dict(integer_code_mask_equality=True, bf16_writer_equality=True,
         exact_rtol=1e-6, exact_atol=0, fp32_atol=1e-4, bf16_atol=2e-2,
         greedy_agreement=True, played_agreement=True)
+    save()
     return report
+
+
+def print_summary(report):
+    print(f'{"scene":60} {"status":13} {"rows":>4} {"fp32 max":>12} {"bf16 max":>12}')
+    for name, scene in report.get('scenes', {}).items():
+        errors = {mode: [r['checks'].get('state_'+mode, {}).get('max_abs_error') for r in scene['rows']] for mode in ('fp32', 'bf16')}
+        maxima = {mode: max((x for x in values if x is not None), default=None) for mode, values in errors.items()}
+        display = {k: f'{v:.5g}' if v is not None else '-' for k, v in maxima.items()}
+        print(f'{name:60} {scene["status"]:13} {len(scene["rows"]):4d} {display["fp32"]:>12} {display["bf16"]:>12}')
+    print('status='+report['status']+'; available_numeric_passed='+str(report.get('available_numeric_passed'))+
+          '; missing_strata='+str(len(report.get('missing_strata', []))))
 
 
 def main():
@@ -218,6 +351,13 @@ def main():
         os.environ.setdefault(key, '2')
     start = time.monotonic()
     report = dict(status='failed', stage=2)
+    args.report.parent.mkdir(parents=True, exist_ok=True)
+    def checkpoint(partial):
+        report.update(partial)
+        report['elapsed_seconds'] = time.monotonic()-start
+        temporary = args.report.with_suffix(args.report.suffix+'.tmp')
+        temporary.write_text(json.dumps(report, indent=2)+'\n')
+        temporary.replace(args.report)
     try:
         import jax
         from epsilonjax.variants import PRISM_3P
@@ -231,14 +371,13 @@ def main():
         assert all(schema[k] == v for k, v in PRISM_3P.schema.items())
         report.update(backend=jax.default_backend(), devices=list(map(str, jax.devices())),
                       jax_version=jax.__version__, dependencies=(args.fixtures/'dependencies.txt').read_text())
-        report.update(qualify(args.fixtures, load(weight_file, variant=PRISM_3P)))
-        report['status'] = 'passed'
+        checkpoint(qualify(args.fixtures, load(weight_file, variant=PRISM_3P), checkpoint=checkpoint))
     except Exception as exc:
+        report['status'] = 'failed'
         report['failure'] = f'{type(exc).__name__}: {exc}'
-    report['elapsed_seconds'] = time.monotonic()-start
-    args.report.parent.mkdir(parents=True, exist_ok=True)
-    args.report.write_text(json.dumps(report, indent=2)+'\n')
-    print(json.dumps(report, indent=2))
+    checkpoint(report)
+    print_summary(report)
+    print('Full report: '+str(args.report))
     return 0 if report['status'] == 'passed' else 1
 
 

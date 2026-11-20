@@ -144,7 +144,8 @@ public final class Export3P {
         bchosen[r] = Greedy.argmax(Arrays.copyOfRange(bdense, r * width, r * width + n), p0, n);
         played[r] = TwinDiscard.TSUMOGIRI.play(d.legal(), chosen[r]);
         bplayed[r] = TwinDiscard.TSUMOGIRI.play(d.legal(), bchosen[r]);
-        origins.add(Map.of("origin", d.origin(), "kind", d.observation().decisionKind().name(), "legal", actionNames));
+        origins.add(Map.of("origin", d.origin(), "scene",d.scene(),"step_index",d.step(),
+            "kind", d.observation().decisionKind().name(), "legal", actionNames));
       }
       npz.array("PRIOR", scope.create(prior, new Shape(rows, width)));
       npz.array("CHOSEN", scope.create(chosen)); npz.array("PLAYED", scope.create(played));

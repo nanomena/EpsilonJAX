@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Node-only regression and metamorphic checks for the explicit 3P boundary."""
 import os
+import json
 from pathlib import Path
 
 import jax
@@ -81,14 +82,24 @@ def test_tsumo_son_ron_honba_and_progression():
 
 def test_ring_wrap_suit_swap_and_external_vmap():
     directory = Path(os.environ.get('EPSILONJAX_3P_STATE_FIXTURES', Path(__file__).parent/'fixtures/prism3p-state'))
-    paths = sorted(directory.glob('state-*.npz'))
+    manifest = directory/'corpus.json'
+    paths = (sorted(directory/name for name in json.loads(manifest.read_text())['files'] if name.startswith('state-') and name.endswith('.npz'))
+             if manifest.exists() else [])
     if not paths:
         if 'EPSILONJAX_3P_STATE_FIXTURES' in os.environ:
             pytest.fail('explicit stage 2 corpus is absent: '+str(directory))
         pytest.skip('stage 2 corpus must be exported on the node')
-    with np.load(paths[0], allow_pickle=False) as f:
-        row = int(np.flatnonzero(f['STATE_event_count'] > 0)[0])
-        s = state3p.validate(state.from_fixture(f, row, variant=PRISM_3P))
+    s = None
+    for path in paths:
+        with np.load(path, allow_pickle=False) as f:
+            rows = np.flatnonzero(f['STATE_event_count'] > 0)
+            if len(rows):
+                s = state3p.validate(state.from_fixture(f, int(rows[0]), variant=PRISM_3P))
+                break
+    if s is None:
+        if json.loads(manifest.read_text()).get('complete', True):
+            pytest.fail('complete stage 2 corpus has no nonempty history')
+        pytest.skip('partial corpus has no nonempty history for the ring test')
     rotated = {**s, 'events': np.roll(s['events'], 37, axis=0), 'event_head': np.int32(37)}
     batch = jax.tree.map(lambda a, b: np.stack([a, b]), s, rotated)
     encode = jax.jit(jax.vmap(lambda x: tokenize(x, transitions=352, variant=PRISM_3P)))

@@ -16,11 +16,9 @@ final class StateCoverage3P {
   static void require(boolean value,String scene) {
     if(!value)throw new IllegalStateException("stratum not reached: "+scene);
   }
-  static void verify(List<Constructed3P.Decision> rows) {
-    Set<Object> roles=new HashSet<>(),kinds=new HashSet<>();
+  static void verifyRows(List<Constructed3P.Decision> rows) {
     for(var row:rows) {
-      Observation o=row.observation();String n=row.origin();kinds.add(o.decisionKind());
-      for(int code:row.legal())roles.add(Export3P.FORMAT.role(Action.of(code).type()));
+      Observation o=row.observation();String n=row.origin();
       if(n.equals("one-event/held-north"))require(has(o,Action.Type.NUKI)&&o.lastEventTile()!=30&&o.nuki(0)==1,n);
       if(n.startsWith("two-north-rons/seat"))require(o.lastEvent()==LastEvent.NUKI&&has(o,Action.Type.RON_AGARI),n);
       if(n.equals("ippatsu/north-ron-before-pass"))require(o.ippatsu(0)&&o.lastEvent()==LastEvent.NUKI,n);
@@ -47,6 +45,13 @@ final class StateCoverage3P {
       if(n.equals("daiminkan/pending-kita"))require(o.deferredDora()&&has(o,Action.Type.NUKI),n);
       if(n.equals("daiminkan/post-kita-replacement"))require(!o.deferredDora()&&o.nuki(0)==1&&o.indicators()==2,n);
     }
-    require(roles.size()==9&&kinds.size()==5,"all roles and decision kinds");
+  }
+  static boolean complete(List<Constructed3P.Decision> rows) {
+    Set<Object> roles=new HashSet<>(),kinds=new HashSet<>();
+    for(var row:rows) {
+      kinds.add(row.observation().decisionKind());
+      for(int code:row.legal())roles.add(Export3P.FORMAT.role(Action.of(code).type()));
+    }
+    return roles.size()==9&&kinds.size()==5;
   }
 }
