@@ -120,9 +120,10 @@ def tensor_checks(actual, expected):
             bad = np.argwhere(~same)[:8]
             return dict(passed=finite and bool(np.all(same)), finite=finite,
                 elements=int(a.size), equal=int(np.sum(a == b)),
-                max_abs=float(np.max(diff, initial=0)),
-                max_rel=float(np.max(diff/np.maximum(np.abs(b), 1e-30), initial=0)) if exact else 0.,
-                examples=[dict(index=i.tolist(), actual=float(a[tuple(i)]), expected=float(b[tuple(i)])) for i in bad])
+                max_abs=float(np.max(diff, initial=0)) if finite else None,
+                max_rel=(float(np.max(diff/np.maximum(np.abs(b), 1e-30), initial=0)) if exact else 0.) if finite else None,
+                examples=[dict(index=i.tolist(), actual=float(a[tuple(i)]) if np.isfinite(a[tuple(i)]) else None,
+                               expected=float(b[tuple(i)]) if np.isfinite(b[tuple(i)]) else None) for i in bad])
         checks[name] = attempt(compare)
     return dict(passed=all(c['passed'] for c in checks.values()), tensors=checks)
 
@@ -130,19 +131,20 @@ def tensor_checks(actual, expected):
 def model_check(network, play, params, inputs, state, host, row, bf16):
     import numpy as np
     output = network(params, inputs, bf16)
-    n, chosen = int(state['legal_count']), int(output.chosen)
+    n = int(host['ROW_COLUMN'][row, 3]) if state is None else int(state['legal_count'])
+    chosen = int(output.chosen)
     reference = host['BF16_SCORES' if bf16 else 'SCORES'][row, :n]
     values = np.asarray(output.scores)
     finite = bool(np.all(np.isfinite(values)) and np.all(np.isfinite(reference)))
     error = float(np.max(np.abs(values[:n]-reference))) if finite else None
-    played = int(play(state, chosen))
+    played = int(host['TWIN_PLAY_MAP'][row, chosen]) if state is None else int(play(state, chosen))
     expected_chosen = int(host['BF16_CHOSEN' if bf16 else 'CHOSEN'][row])
     expected_played = int(host['BF16_PLAYED' if bf16 else 'PLAYED'][row])
     tolerance = 2e-2 if bf16 else 1e-4
     padding = bool(np.all(values[n:] == 0))
     reps = np.unique(np.asarray(inputs['ACTION_COLUMN'])[:n, 5])
     ranked = np.sort(reference[reps])
-    gap = float(ranked[-1]-ranked[-2]) if len(ranked) > 1 else None
+    gap = float(ranked[-1]-ranked[-2]) if finite and len(ranked) > 1 else None
     return dict(passed=finite and error <= tolerance and padding and chosen == expected_chosen and played == expected_played,
         finite=finite, max_abs_error=error, tolerance=tolerance, zero_padding=padding,
         chosen=chosen, java_chosen=expected_chosen, played=played, java_played=expected_played,
@@ -236,6 +238,10 @@ def qualify(fixtures, params, *, checkpoint=None):
                     reference = {k: v[row] for k, v in expected.items()}
                     roles.update(map(int, reference['ACTION_COLUMN'][:int(host['ROW_COLUMN'][row, 3]), 3]))
                     kinds.add(int(host['ROW_COLUMN'][row, 6]))
+                    # Transport independently checks this packed row and its twin map.
+                    # A boundary validation failure must not hide model-forward evidence.
+                    for bf16, mode in ((False, 'fp32'), (True, 'bf16')):
+                        checks['packed_'+mode] = attempt(lambda: model_check(network, play, params, reference, None, host, row, bf16))
                     state_result = attempt(lambda: state3p.validate(from_fixture(host, row, variant=variant)))
                     checks['state_validation'] = {k: v for k, v in state_result.items() if k != 'result'}
                     if not state_result['passed']:
@@ -243,9 +249,6 @@ def qualify(fixtures, params, *, checkpoint=None):
                         save()
                         continue
                     js = jax.tree.map(jnp.asarray, state_result['result'])
-                    # Packed-input inference still runs when feature generation or its probes fail.
-                    for bf16, mode in ((False, 'fp32'), (True, 'bf16')):
-                        checks['packed_'+mode] = attempt(lambda: model_check(network, play, params, reference, js, host, row, bf16))
                     encoded = attempt(lambda: encode(js))
                     checks['tokenize'] = {k: v for k, v in encoded.items() if k != 'result'}
                     if encoded['passed']:
@@ -315,6 +318,11 @@ def qualify(fixtures, params, *, checkpoint=None):
     counts_complete = (report['decisions'] == manifest.get('expected_decisions', 63) == manifest['decisions'] and
         len(report['endings']) == manifest.get('expected_endings', 21) and
         (not manifest.get('scene_results') or len(report['scenes']) == manifest.get('expected_scenes', 40)))
+    report['completeness'] = dict(corpus_declared_complete=report['corpus_complete'],
+        exported_decisions=manifest['decisions'], evaluated_decisions=report['decisions'],
+        expected_decisions=manifest.get('expected_decisions', 63), scenes=len(report['scenes']),
+        expected_scenes=manifest.get('expected_scenes', 40), endings=len(report['endings']),
+        expected_endings=manifest.get('expected_endings', 21), counts_complete=counts_complete)
     report['complete'] = (report['corpus_complete'] and counts_complete and not report['missing_strata'] and
         roles == set(range(9)) and kinds == set(range(5)) and bool(report['wait_score_samples']) and
         all(s['status'] == 'passed' for s in report['scenes'].values()))

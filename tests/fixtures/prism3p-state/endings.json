@@ -1,0 +1,527 @@
+[
+  {
+    "scene": "two-north-rons",
+    "boundary": "ROUND_END",
+    "delta": [
+      -3000,
+      2700,
+      1300
+    ],
+    "scores": [
+      31000,
+      37700,
+      36300
+    ],
+    "round": 1,
+    "honba": 0,
+    "game_over": false,
+    "before_scores": [
+      34000,
+      35000,
+      35000
+    ],
+    "before_round": 0,
+    "before_honba": 2,
+    "dealer_outcome": 0
+  },
+  {
+    "scene": "pao/earlier-ankan/child-tsumo-two-honba",
+    "boundary": "ROUND_END",
+    "delta": [
+      0,
+      24400,
+      -24400
+    ],
+    "scores": [
+      35000,
+      59400,
+      10600
+    ],
+    "round": 1,
+    "honba": 0,
+    "game_over": false,
+    "before_scores": [
+      35000,
+      35000,
+      35000
+    ],
+    "before_round": 0,
+    "before_honba": 2,
+    "dealer_outcome": 0
+  },
+  {
+    "scene": "pao/earlier-ankan/child-split-ron-two-honba",
+    "boundary": "ROUND_END",
+    "delta": [
+      -16000,
+      32400,
+      -16400
+    ],
+    "scores": [
+      19000,
+      67400,
+      18600
+    ],
+    "round": 1,
+    "honba": 0,
+    "game_over": false,
+    "before_scores": [
+      35000,
+      35000,
+      35000
+    ],
+    "before_round": 0,
+    "before_honba": 2,
+    "dealer_outcome": 0
+  },
+  {
+    "scene": "pao/earlier-ankan/dealer-tsumo-two-honba",
+    "boundary": "ROUND_END",
+    "delta": [
+      0,
+      32400,
+      -32400
+    ],
+    "scores": [
+      35000,
+      67400,
+      2600
+    ],
+    "round": 1,
+    "honba": 3,
+    "game_over": false,
+    "before_scores": [
+      35000,
+      35000,
+      35000
+    ],
+    "before_round": 1,
+    "before_honba": 2,
+    "dealer_outcome": 1
+  },
+  {
+    "scene": "pao/earlier-ankan/dealer-split-ron-two-honba",
+    "boundary": "ROUND_END",
+    "delta": [
+      -24000,
+      48400,
+      -24400
+    ],
+    "scores": [
+      11000,
+      83400,
+      10600
+    ],
+    "round": 1,
+    "honba": 3,
+    "game_over": false,
+    "before_scores": [
+      35000,
+      35000,
+      35000
+    ],
+    "before_round": 1,
+    "before_honba": 2,
+    "dealer_outcome": 1
+  },
+  {
+    "scene": "progression/round-5/case-0/winner-0",
+    "boundary": "GAME_END",
+    "delta": [
+      1200,
+      -500,
+      -700
+    ],
+    "scores": [
+      40200,
+      32500,
+      32300
+    ],
+    "round": 5,
+    "honba": 2,
+    "game_over": true,
+    "before_scores": [
+      39000,
+      33000,
+      33000
+    ],
+    "before_round": 5,
+    "before_honba": 2,
+    "dealer_outcome": 0
+  },
+  {
+    "scene": "progression/round-5/case-0/winner-2",
+    "boundary": "ROUND_END",
+    "delta": [
+      -900,
+      -900,
+      1800
+    ],
+    "scores": [
+      38100,
+      32100,
+      34800
+    ],
+    "round": 5,
+    "honba": 3,
+    "game_over": false,
+    "before_scores": [
+      39000,
+      33000,
+      33000
+    ],
+    "before_round": 5,
+    "before_honba": 2,
+    "dealer_outcome": 1
+  },
+  {
+    "scene": "progression/round-5/case-1/winner-0",
+    "boundary": "ROUND_END",
+    "delta": [
+      1200,
+      -500,
+      -700
+    ],
+    "scores": [
+      36200,
+      34500,
+      34300
+    ],
+    "round": 6,
+    "honba": 0,
+    "game_over": false,
+    "before_scores": [
+      35000,
+      35000,
+      35000
+    ],
+    "before_round": 5,
+    "before_honba": 2,
+    "dealer_outcome": 0
+  },
+  {
+    "scene": "progression/round-5/case-1/winner-2",
+    "boundary": "ROUND_END",
+    "delta": [
+      -900,
+      -900,
+      1800
+    ],
+    "scores": [
+      34100,
+      34100,
+      36800
+    ],
+    "round": 5,
+    "honba": 3,
+    "game_over": false,
+    "before_scores": [
+      35000,
+      35000,
+      35000
+    ],
+    "before_round": 5,
+    "before_honba": 2,
+    "dealer_outcome": 1
+  },
+  {
+    "scene": "progression/round-5/case-2/winner-0",
+    "boundary": "GAME_END",
+    "delta": [
+      1200,
+      -500,
+      -700
+    ],
+    "scores": [
+      1300,
+      51900,
+      51800
+    ],
+    "round": 5,
+    "honba": 2,
+    "game_over": true,
+    "before_scores": [
+      100,
+      52400,
+      52500
+    ],
+    "before_round": 5,
+    "before_honba": 2,
+    "dealer_outcome": 0
+  },
+  {
+    "scene": "progression/round-5/case-2/winner-2",
+    "boundary": "GAME_END",
+    "delta": [
+      -900,
+      -900,
+      1800
+    ],
+    "scores": [
+      -800,
+      51500,
+      54300
+    ],
+    "round": 5,
+    "honba": 2,
+    "game_over": true,
+    "before_scores": [
+      100,
+      52400,
+      52500
+    ],
+    "before_round": 5,
+    "before_honba": 2,
+    "dealer_outcome": 1
+  },
+  {
+    "scene": "progression/round-5/case-3/winner-0",
+    "boundary": "GAME_END",
+    "delta": [
+      1200,
+      -500,
+      -700
+    ],
+    "scores": [
+      41200,
+      39500,
+      24300
+    ],
+    "round": 5,
+    "honba": 2,
+    "game_over": true,
+    "before_scores": [
+      40000,
+      40000,
+      25000
+    ],
+    "before_round": 5,
+    "before_honba": 2,
+    "dealer_outcome": 0
+  },
+  {
+    "scene": "progression/round-5/case-3/winner-2",
+    "boundary": "ROUND_END",
+    "delta": [
+      -900,
+      -900,
+      1800
+    ],
+    "scores": [
+      39100,
+      39100,
+      26800
+    ],
+    "round": 5,
+    "honba": 3,
+    "game_over": false,
+    "before_scores": [
+      40000,
+      40000,
+      25000
+    ],
+    "before_round": 5,
+    "before_honba": 2,
+    "dealer_outcome": 1
+  },
+  {
+    "scene": "progression/round-8/case-0/winner-0",
+    "boundary": "GAME_END",
+    "delta": [
+      1900,
+      -700,
+      -1200
+    ],
+    "scores": [
+      40900,
+      32300,
+      31800
+    ],
+    "round": 8,
+    "honba": 2,
+    "game_over": true,
+    "before_scores": [
+      39000,
+      33000,
+      33000
+    ],
+    "before_round": 8,
+    "before_honba": 2,
+    "dealer_outcome": 0
+  },
+  {
+    "scene": "progression/round-8/case-0/winner-2",
+    "boundary": "ROUND_END",
+    "delta": [
+      -1500,
+      -1500,
+      3000
+    ],
+    "scores": [
+      37500,
+      31500,
+      36000
+    ],
+    "round": 8,
+    "honba": 3,
+    "game_over": false,
+    "before_scores": [
+      39000,
+      33000,
+      33000
+    ],
+    "before_round": 8,
+    "before_honba": 2,
+    "dealer_outcome": 1
+  },
+  {
+    "scene": "progression/round-8/case-1/winner-0",
+    "boundary": "GAME_END",
+    "delta": [
+      1900,
+      -700,
+      -1200
+    ],
+    "scores": [
+      36900,
+      34300,
+      33800
+    ],
+    "round": 8,
+    "honba": 2,
+    "game_over": true,
+    "before_scores": [
+      35000,
+      35000,
+      35000
+    ],
+    "before_round": 8,
+    "before_honba": 2,
+    "dealer_outcome": 0
+  },
+  {
+    "scene": "progression/round-8/case-1/winner-2",
+    "boundary": "ROUND_END",
+    "delta": [
+      -1500,
+      -1500,
+      3000
+    ],
+    "scores": [
+      33500,
+      33500,
+      38000
+    ],
+    "round": 8,
+    "honba": 3,
+    "game_over": false,
+    "before_scores": [
+      35000,
+      35000,
+      35000
+    ],
+    "before_round": 8,
+    "before_honba": 2,
+    "dealer_outcome": 1
+  },
+  {
+    "scene": "progression/round-8/case-2/winner-0",
+    "boundary": "GAME_END",
+    "delta": [
+      1900,
+      -700,
+      -1200
+    ],
+    "scores": [
+      2000,
+      51700,
+      51300
+    ],
+    "round": 8,
+    "honba": 2,
+    "game_over": true,
+    "before_scores": [
+      100,
+      52400,
+      52500
+    ],
+    "before_round": 8,
+    "before_honba": 2,
+    "dealer_outcome": 0
+  },
+  {
+    "scene": "progression/round-8/case-2/winner-2",
+    "boundary": "GAME_END",
+    "delta": [
+      -1500,
+      -1500,
+      3000
+    ],
+    "scores": [
+      -1400,
+      50900,
+      55500
+    ],
+    "round": 8,
+    "honba": 2,
+    "game_over": true,
+    "before_scores": [
+      100,
+      52400,
+      52500
+    ],
+    "before_round": 8,
+    "before_honba": 2,
+    "dealer_outcome": 1
+  },
+  {
+    "scene": "progression/round-8/case-3/winner-0",
+    "boundary": "GAME_END",
+    "delta": [
+      1900,
+      -700,
+      -1200
+    ],
+    "scores": [
+      41900,
+      39300,
+      23800
+    ],
+    "round": 8,
+    "honba": 2,
+    "game_over": true,
+    "before_scores": [
+      40000,
+      40000,
+      25000
+    ],
+    "before_round": 8,
+    "before_honba": 2,
+    "dealer_outcome": 0
+  },
+  {
+    "scene": "progression/round-8/case-3/winner-2",
+    "boundary": "ROUND_END",
+    "delta": [
+      -1500,
+      -1500,
+      3000
+    ],
+    "scores": [
+      38500,
+      38500,
+      28000
+    ],
+    "round": 8,
+    "honba": 3,
+    "game_over": false,
+    "before_scores": [
+      40000,
+      40000,
+      25000
+    ],
+    "before_round": 8,
+    "before_honba": 2,
+    "dealer_outcome": 1
+  }
+]

@@ -23,60 +23,60 @@ final class Constructed3P {
   static void addCases(Corpus3P corpus) {
     corpus.run("north", run -> {
       List<Decision> out=run.rows;
-    Scene north = run.scene("1111p23p456s78s4z5z", A, C, "4z", "9s1z");
-    out.add(north.capture(0, "empty/drawn-north/ankan/riichi/twins"));
-    north.play("0:NUKI");
-    out.add(north.capture(0, "one-event/held-north"));
-    north.play("0:NUKI");
-    out.add(north.capture(0, "two-nuki/replacement"));
+      Scene north = run.scene("1111p23p456s78s4z5z", A, C, "4z", "9s1z");
+      out.add(north.capture(0, "empty/drawn-north/ankan/riichi/twins"));
+      north.play("0:NUKI");
+      out.add(north.capture(0, "one-event/held-north"));
+      north.play("0:NUKI");
+      out.add(north.capture(0, "two-nuki/replacement"));
     });
     corpus.run("kyushu", run -> {
       List<Decision> out=run.rows;
-    Scene kyushu = run.scene("19m19p19s1234567z", A, C, "2p", "");
-    out.add(kyushu.capture(0, "empty/kyushu"));
+      Scene kyushu = run.scene("19m19p19s1234567z", A, C, "2p", "");
+      out.add(kyushu.capture(0, "empty/kyushu"));
     });
     corpus.run("tsumo", run -> {
       List<Decision> out=run.rows;
-    Scene tsumo = run.scene("123p456p789p11s33z", A, C, "1s", "");
-    out.add(tsumo.capture(0, "empty/tsumo"));
+      Scene tsumo = run.scene("123p456p789p11s33z", A, C, "1s", "");
+      out.add(tsumo.capture(0, "empty/tsumo"));
     });
     corpus.run("twins", run -> {
       List<Decision> out=run.rows;
-    Scene twins = run.scene("123p405p789s11z4z5z", A, C, "5p", "");
-    out.add(twins.capture(0, "empty/red-and-normal-discard-twins"));
+      Scene twins = run.scene("123p405p789s11z4z5z", A, C, "5p", "");
+      out.add(twins.capture(0, "empty/red-and-normal-discard-twins"));
     });
     corpus.run("pon", run -> {
       List<Decision> out=run.rows;
-    Scene pon = run.scene(A, "11m369p258s147p5z6z", C, "4z", "");
-    pon.play("0:DAHAI(1m)");
-    out.add(pon.capture(1, "response/pon/multiple-discards"));
-    pon.play("1:PON(1m)");
-    out.add(pon.capture(1, "post-call-discard"));
+      Scene pon = run.scene(A, "11m369p258s147p5z6z", C, "4z", "");
+      pon.play("0:DAHAI(1m)");
+      out.add(pon.capture(1, "response/pon/multiple-discards"));
+      pon.play("1:PON(1m)");
+      out.add(pon.capture(1, "post-call-discard"));
     });
     corpus.run("nuki-ron", run -> {
       List<Decision> out=run.rows;
-    Scene nukiRon = run.scene("19m258p369s147s5z6z", "123p456p789s11z44z",
-        "19m369p258s147s3z7z", "9p2z8p4z", "5s");
-    nukiRon.play("0:DAHAI_TSUMOGIRI(9p)");
-    nukiRon.play("1:RIICHI_TSUMOGIRI(S)");
-    nukiRon.play("2:DAHAI_TSUMOGIRI(8p)");
-    out.add(nukiRon.capture(0, "drawn-north/riichi-opponent"));
-    nukiRon.play("0:NUKI");
-    out.add(nukiRon.capture(1, "nuki-response/ron/pass"));
+      Scene nukiRon = run.scene("19m258p369s147s5z6z", "123p456p789s11z44z",
+          "19m369p258s147s3z7z", "9p2z8p4z", "5s");
+      nukiRon.play("0:DAHAI_TSUMOGIRI(9p)");
+      nukiRon.play("1:RIICHI_TSUMOGIRI(S)");
+      nukiRon.play("2:DAHAI_TSUMOGIRI(8p)");
+      out.add(nukiRon.capture(0, "drawn-north/riichi-opponent"));
+      nukiRon.play("0:NUKI");
+      out.add(nukiRon.capture(1, "nuki-response/ron/pass"));
     });
     corpus.run("kakan", run -> {
       List<Decision> out=run.rows;
-    Scene kakan = run.scene("22p19m58s9p123456z", C, "34p111s789s456p99s",
-        "7z2p8p1z2p", "");
-    kakan.play("0:DAHAI(E)");
-    kakan.play("1:DAHAI_TSUMOGIRI(2p)");
-    kakan.play("0:PON(2p)");
-    kakan.play("0:DAHAI(S)");
-    kakan.play("1:DAHAI_TSUMOGIRI(8p)");
-    kakan.play("2:DAHAI_TSUMOGIRI(E)");
-    out.add(kakan.capture(0, "turn/kakan"));
-    kakan.play("0:KAKAN(2p)");
-    out.add(kakan.capture(2, "chankan/ron/pass"));
+      Scene kakan = run.scene("22p19m58s9p123456z", C, "34p111s789s456p99s",
+          "7z2p8p1z2p", "");
+      kakan.play("0:DAHAI(E)");
+      kakan.play("1:DAHAI_TSUMOGIRI(2p)");
+      kakan.play("0:PON(2p)");
+      kakan.play("0:DAHAI(S)");
+      kakan.play("1:DAHAI_TSUMOGIRI(8p)");
+      kakan.play("2:DAHAI_TSUMOGIRI(E)");
+      out.add(kakan.capture(0, "turn/kakan"));
+      kakan.play("0:KAKAN(2p)");
+      out.add(kakan.capture(2, "chankan/ron/pass"));
     });
   }
 

@@ -1,0 +1,270 @@
+{
+  "ROUND": {
+    "offsets": [
+      0,
+      6,
+      10,
+      20,
+      37,
+      54,
+      74,
+      93,
+      98,
+      102,
+      134
+    ],
+    "embedded": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      14,
+      15,
+      16,
+      19
+    ],
+    "flags": [
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      17,
+      18,
+      20
+    ]
+  },
+  "SEAT": {
+    "offsets": [
+      0,
+      4,
+      8,
+      12,
+      22,
+      27,
+      32,
+      37,
+      105,
+      111,
+      118,
+      147,
+      162,
+      177,
+      192,
+      207
+    ],
+    "embedded": [
+      0,
+      1,
+      2,
+      3,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      14,
+      16,
+      17,
+      18,
+      19,
+      20
+    ],
+    "flags": [
+      4,
+      5,
+      6,
+      13,
+      15
+    ]
+  },
+  "TILE": {
+    "offsets": [
+      0,
+      28,
+      37,
+      42,
+      47,
+      57,
+      61,
+      65,
+      68,
+      71
+    ],
+    "embedded": [
+      0,
+      1,
+      4,
+      5,
+      6,
+      9,
+      10,
+      11,
+      12,
+      13
+    ],
+    "flags": [
+      2,
+      3,
+      7,
+      8,
+      14,
+      15
+    ]
+  },
+  "EVENT": {
+    "offsets": [
+      0,
+      8,
+      12,
+      46,
+      50,
+      78,
+      82,
+      87
+    ],
+    "embedded": [
+      0,
+      1,
+      2,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "flags": [
+      3,
+      4,
+      5,
+      11
+    ]
+  },
+  "TRANSITION": {
+    "offsets": [
+      0,
+      12,
+      40,
+      46,
+      78,
+      86,
+      96,
+      104,
+      119,
+      147,
+      161,
+      165,
+      192,
+      206,
+      218,
+      231
+    ],
+    "embedded": [
+      0,
+      1,
+      2,
+      3,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17
+    ],
+    "flags": [
+      4,
+      5
+    ]
+  },
+  "tensors": {
+    "ROUND_CATEGORY": {
+      "axis": "ROW",
+      "width": 21,
+      "element": "U8"
+    },
+    "ROUND_SCALAR": {
+      "axis": "ROW",
+      "width": 1,
+      "element": "BF16"
+    },
+    "SEAT_CATEGORY": {
+      "axis": "SEAT",
+      "width": 21,
+      "element": "U8"
+    },
+    "SEAT_SCALAR": {
+      "axis": "SEAT",
+      "width": 2,
+      "element": "BF16"
+    },
+    "TILE_CATEGORY": {
+      "axis": "TILE",
+      "width": 16,
+      "element": "U8"
+    },
+    "EVENT_CATEGORY": {
+      "axis": "EVENT",
+      "width": 12,
+      "element": "U8"
+    },
+    "EVENT_SCALAR": {
+      "axis": "EVENT",
+      "width": 1,
+      "element": "BF16"
+    },
+    "RELATION": {
+      "axis": "TOKEN",
+      "width": 8,
+      "element": "U8"
+    },
+    "TRANSITION_CATEGORY": {
+      "axis": "TRANSITION",
+      "width": 18,
+      "element": "U8"
+    },
+    "TRANSITION_SCALAR": {
+      "axis": "TRANSITION",
+      "width": 6,
+      "element": "BF16"
+    },
+    "TRANSITION_CODE": {
+      "axis": "TRANSITION",
+      "width": 31,
+      "element": "U8"
+    },
+    "DISCARD_EXACT": {
+      "axis": "TRANSITION",
+      "width": 8,
+      "element": "FP32"
+    },
+    "ACTION_COLUMN": {
+      "axis": "ACTION",
+      "width": 6,
+      "element": "I32"
+    },
+    "ACTION_EXACT": {
+      "axis": "ACTION",
+      "width": 9,
+      "element": "FP32"
+    },
+    "ROW_COLUMN": {
+      "axis": "ROW",
+      "width": 7,
+      "element": "I32"
+    }
+  },
+  "inputSchema": "f22b982987b2d084",
+  "headSchema": "396d676ebb8abdb3"
+}
