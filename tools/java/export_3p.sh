@@ -9,7 +9,9 @@
 # Everything is SHA-256 checked; no Maven credentials or GPU required.
 # Cache: .cache/prism3p (override PRISM3P_CACHE); release data: build/prism-3p.
 set -euo pipefail
-if [[ $# != 1 ]]; then echo 'usage: tools/java/export_3p.sh OUT_DIR' >&2; exit 2; fi
+if [[ $# -lt 1 || $# -gt 2 || ( $# == 2 && $2 != --state ) ]]; then
+  echo 'usage: tools/java/export_3p.sh OUT_DIR [--state]' >&2; exit 2
+fi
 root=$(cd "$(dirname "$0")/../.." && pwd)
 mkdir -p "$1"
 out=$(cd "$1" && pwd)
@@ -78,7 +80,7 @@ for module in epsilon-mahjong epsilon-agent epsilon-classic epsilon-grp epsilon-
 done
 mapfile -d '' source_files < <(find "${source_dirs[@]}" -name '*.java' -print0)
 "$JAVA_HOME/bin/javac" --release 21 -cp "$jar" -d "$cache/classes" \
-  "${source_files[@]}" tools/java/prism3p/Constructed3P.java tools/java/prism3p/Export3P.java
+  "${source_files[@]}" tools/java/prism3p/*.java
 export PYTORCH_LIBRARY_PATH=$cache/libtorch/lib
 export PYTORCH_VERSION=2.11.0
 export PYTORCH_FLAVOR=cpu
@@ -88,7 +90,9 @@ export DJL_CACHE_DIR=$cache/runtime
 export ENGINE_CACHE_DIR=$cache/runtime
 export OMP_NUM_THREADS=${OMP_NUM_THREADS:-2}
 export MKL_NUM_THREADS=${MKL_NUM_THREADS:-2}
-"$JAVA_HOME/bin/java" --enable-native-access=ALL-UNNAMED -Xmx2g -cp "$cache/classes:$jar" com.epsilon.prism.model.Export3P "$model" "$out"
+exporter=com.epsilon.prism.model.Export3P
+if [[ ${2:-} == --state ]]; then exporter=com.epsilon.prism.model.ExportState3P; fi
+"$JAVA_HOME/bin/java" --enable-native-access=ALL-UNNAMED -Xmx2g -cp "$cache/classes:$jar" "$exporter" "$model" "$out"
 # External dependency receipt accompanies the per-fixture Java provenance.
 {
   echo "epsilon_source=$commit"

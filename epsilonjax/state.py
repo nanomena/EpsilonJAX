@@ -39,8 +39,13 @@ from .scoring import meld_counts
 ACTION_ROLES = np.array([0, 2, 2, 2, 3, 3, 1, 4, 5, 7, 6], np.int32)
 
 
-def empty_state(*, events=128, actions=32):
+def empty_state(*, events=128, actions=32, variant=None):
     """Allocate one host state; engines fill a contiguous legal-action prefix."""
+    if variant is not None:
+        from .variants import PRISM_3P, require_variant
+        if require_variant(variant) is PRISM_3P:
+            from .state3p import empty_state as allocate
+            return allocate(events=events, actions=actions)
     return dict(
         round=np.zeros(15, np.int32),
         scores=np.full(4, 25000, np.int32),
@@ -58,8 +63,13 @@ def empty_state(*, events=128, actions=32):
     )
 
 
-def validate(state):
+def validate(state, *, variant=None):
     """Host boundary validation; refuse truncated histories and malformed padding."""
+    if variant is not None:
+        from .variants import PRISM_3P, require_variant
+        if require_variant(variant) is PRISM_3P:
+            from .state3p import validate as check
+            return check(state)
     s = {k: np.asarray(v) for k, v in state.items()}
     expected = empty_state(events=s["events"].shape[0], actions=s["legal"].shape[0])
     if set(s) != set(expected):
@@ -90,8 +100,13 @@ def dora_from(t):
 
 
 @partial(jax.named_call, name='epsilon_history')
-def history(s):
+def history(s, *, variant=None):
     """Decode ring, counts, safety, links, suit permutation. Pure JAX."""
+    if variant is not None:
+        from .variants import PRISM_3P, require_variant
+        if require_variant(variant) is PRISM_3P:
+            from .state3p import history as sanma_history
+            return sanma_history(s)
     ev = s["events"][
         (s["event_head"] + jnp.arange(len(s["events"]))) % len(s["events"])
     ]
@@ -276,9 +291,9 @@ def canonical_tile(h, tile):
     return jnp.where(tile < 0, tile, h["tile_map"][jnp.maximum(tile, 0)])
 
 
-def from_fixture(fixture, row):
+def from_fixture(fixture, row, *, variant=None):
     """Read only STATE_* arrays from a reference NPZ, with schema dtypes."""
     return {
         k: np.asarray(fixture["STATE_" + k][row], dtype=v.dtype)
-        for k, v in empty_state().items()
+        for k, v in empty_state(variant=variant).items()
     }

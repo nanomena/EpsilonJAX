@@ -12,7 +12,7 @@ import java.util.*;
 
 /** Hand-written recorded walls and explicit choices. Unused wall slots fill in ID order. */
 final class Constructed3P {
-  record Decision(Observation observation, int[] legal, String origin) {}
+  record Decision(Observation observation, int[] legal, String origin, int[] indicatorReds) {}
   private static final String A = "19m258p147s369s67z";
   private static final String C = "19m369p258s369s57z";
 
@@ -61,23 +61,31 @@ final class Constructed3P {
     return out;
   }
 
-  private static final class Scene {
+  static final class Scene {
     final Engine engine = new Engine(TENHOU_3P);
     final RuleWorkspace ws = new RuleWorkspace(TENHOU_3P);
+    final RoundStart start;
     Boundary boundary;
     Scene(String h0, String h1, String h2, String draws, String rinshan) {
+      this(h0, h1, h2, draws, rinshan, RoundStart.first(TENHOU_3P));
+    }
+    Scene(String h0, String h1, String h2, String draws, String rinshan, RoundStart start) {
+      this(h0,h1,h2,draws,rinshan,start,Face.M9);
+    }
+    Scene(String h0, String h1, String h2, String draws, String rinshan, RoundStart start, Face indicator) {
+      this.start=start;
       WallBuilder wall = new WallBuilder();
       String[] hands = {h0, h1, h2};
       for (int seat = 0; seat < 3; seat++) {
         Face[] faces = faces(hands[seat]);
         if (faces.length != 13) throw new IllegalArgumentException("hand size: " + hands[seat]);
-        for (int i = 0; i < 13; i++) wall.place(Wall.dealtPosition(TENHOU_3P, seat, i), faces[i]);
+        for (int i = 0; i < 13; i++) wall.place(Wall.dealtPosition(TENHOU_3P, Math.floorMod(seat-start.round(), 3), i), faces[i]);
       }
       Face[] live = faces(draws), replacement = faces(rinshan);
       for (int i = 0; i < live.length; i++) wall.place(Wall.livePosition(TENHOU_3P, i), live[i]);
       for (int i = 0; i < replacement.length; i++) wall.place(Wall.rinshanPosition(TENHOU_3P, i + 1), replacement[i]);
-      wall.place(Wall.indicatorPosition(TENHOU_3P, 0), Face.M9);
-      engine.startRecordedRound(RoundStart.first(TENHOU_3P), wall.finish());
+      wall.place(Wall.indicatorPosition(TENHOU_3P, 0), indicator);
+      engine.startRecordedRound(start, wall.finish());
       boundary = engine.advance(ws);
     }
     Decision capture(int seat, String origin) {
@@ -90,7 +98,10 @@ final class Constructed3P {
       long[] words = Arrays.copyOfRange(batch.words(), batch.start(index), batch.start(index) + batch.longs(index));
       int[] legal = new int[decisions.legalCount(slot)];
       for (int a = 0; a < legal.length; a++) legal[a] = decisions.legal(slot, a);
-      return new Decision(new Observation(TENHOU_3P).bind(words, 0), legal, origin);
+      SeatView view=engine.view(seat);
+      int[] indicatorReds=new int[view.indicatorCount()];
+      for(int i=0;i<indicatorReds.length;i++)indicatorReds[i]=TENHOU_3P.tiles().red(view.indicator(i))?1:0;
+      return new Decision(new Observation(TENHOU_3P).bind(words, 0), legal, origin, indicatorReds);
     }
     void play(String... picks) {
       if (boundary != Boundary.DECISIONS) throw new IllegalStateException("no pending decision");
@@ -106,6 +117,20 @@ final class Constructed3P {
         if (choices[slot] < 0) throw new IllegalStateException("illegal recipe: " + name + " for " + decisions.seat(slot));
       }
       boundary = engine.commit(choices, ws);
+    }
+    void choose(int seat, int code) {
+      Decisions d=engine.decisions();int[] picks=new int[d.size()];
+      for(int slot=0;slot<d.size();slot++) {
+        int wanted=d.seat(slot)==seat ? code:Action.code(Action.Type.PASS);
+        picks[slot]=-1;
+        for(int a=0;a<d.legalCount(slot);a++)if(d.legal(slot,a)==wanted)picks[slot]=a;
+        if(picks[slot]<0)throw new IllegalStateException("illegal constructed choice "+Action.of(wanted)+" seat "+d.seat(slot));
+      }
+      boundary=engine.commit(picks,ws);
+    }
+    void passResponses() {
+      while(boundary==Boundary.DECISIONS && engine.decisions().kind(0)!=EngineDecisionKind.TURN &&
+          engine.decisions().kind(0)!=EngineDecisionKind.POST_CALL_DAHAI)play();
     }
   }
 

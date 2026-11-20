@@ -66,7 +66,20 @@ seven-gate model and Java reference exporter port KoutaChan/Epsilon revision
 c3b4683dcc6c3dee29177c9f6e57f536078446d8, modified 2026-11-20 by EpsilonJAX
 contributors, GPL-3.0-only. Constructed3P.java adapts the upstream GPL Scenes.java
 and PlayedScene.java helpers, replacing random wall filling with physical-ID
-order. No 3P hand-shape tables or model weights are redistributed here.
+order. No model weights are redistributed here.
 The externally downloaded epsilon-prism-3p-u3-v413 weights retain their own MIT
 LICENSE in the release policy directory. Existing third-party notices above
 continue to apply. Source: https://github.com/KoutaChan/Epsilon/tree/c3b4683dcc6c3dee29177c9f6e57f536078446d8
+
+Epsilon-Prism 3P stage 2
+
+epsilonjax/data/hand-shape-3p.bin is an UNMODIFIED copy of
+epsilon-mahjong/src/main/resources/shape/hand-shape.bin at the same pinned
+c3b4683dcc6c3dee29177c9f6e57f536078446d8 revision. Compressed SHA-256:
+05932e2f66903a9395dd1b5ca7d65d60d058b9f5d1a8bcf0a7bb79c7776236b4.
+The new eleven-section reader, decoded decomposition views, three-player
+state/history, rule projections, feature/tokenizer port and Java state/score
+probes were adapted on 2026-11-20 by EpsilonJAX contributors, GPL-3.0-only.
+The Shanten Number and Nyanten notices and license texts above are retained.
+No v760 table bytes were changed. Hidden wall/ura tiles are never inputs to the
+observation tokenizer; optional supplied ura weights are for standalone scoring.

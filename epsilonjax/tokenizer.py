@@ -158,12 +158,17 @@ def _transition(s, h, chosen, call_discard, valid, tables=None):
     )
 
 
-def tokenize(s, *, transitions=192):
+def tokenize(s, *, transitions=192, variant=None):
     """One state -> one dense row; static capacities come from array shapes.
 
     Use jax.jit(tokenize, static_argnames=('transitions',)) or vmap it over
     homogeneous buckets. Full public history is required; it is never truncated.
     """
+    if variant is not None:
+        from .variants import PRISM_3P, require_variant
+        if require_variant(variant) is PRISM_3P:
+            from .tokenizer3p import tokenize as sanma_tokenize
+            return sanma_tokenize(s, transitions=transitions)
     s = jax.tree.map(jnp.asarray, s)
     tables = scoring.shared_tables()
     h = st.history(s)

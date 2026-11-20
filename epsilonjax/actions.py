@@ -7,11 +7,13 @@ import jax.numpy as jnp
 import numpy as np
 
 from . import state as st
+from .variants import V760, PRISM_3P, require_variant
 from .precision import enable_x64
 
 
-def apply(s, action):
+def apply(s, action, *, variant=V760):
     """Apply action to the observer hand, retaining the physical meld metadata."""
+    variant = require_variant(variant)
     kind, tile, selection, base, _ = action
     c = s["hand"]
     red = s["hand_red"]
@@ -44,6 +46,8 @@ def apply(s, action):
     consumed_red = (
         red & (consume[fives] > 0) & (uses | (consume[fives] > (c[fives] - red)) | kan)
     )
+    if variant is PRISM_3P:
+        consume = jnp.where(kind == 11, (jnp.arange(34) == 30).astype(jnp.int32), consume)
     c = c - consume
     red = red & ~consumed_red
     called_red = call & (s["round"][st.LAST_RED] != 0)
@@ -62,9 +66,9 @@ def apply(s, action):
     return c, red, m
 
 
-def call_discards(s, action):
+def call_discards(s, action, *, variant=V760):
     """Eleven slots, physical tile ascending and red before non-red."""
-    c, red, _ = apply(s, action)
+    c, red, _ = apply(s, action, variant=variant)
     kind, _, _, base, _ = action
     called = s["round"][st.LAST_TILE]
     suji = jnp.where(
@@ -81,7 +85,8 @@ def call_discards(s, action):
     return result, jnp.sum(allowed)
 
 
-def layout(s, transitions):
+def layout(s, transitions, *, variant=V760):
+    variant = require_variant(variant)
     legal = s["legal"]
     n = len(legal)
     idx = jnp.arange(n)
@@ -97,7 +102,7 @@ def layout(s, transitions):
     )
     representative = jnp.min(jnp.where(same & valid[None, :], idx[None, :], n), -1)
     representative = jnp.minimum(representative, n - 1)
-    calls, call_count = jax.vmap(lambda a: call_discards(s, a))(legal)
+    calls, call_count = jax.vmap(lambda a: call_discards(s, a, variant=variant))(legal)
     counts = (
         jnp.where((kind == 1) | (kind == 2), call_count, 1)
         * valid
@@ -110,6 +115,9 @@ def layout(s, transitions):
     sub = t - first[action]
     discard_call = calls[action, jnp.clip(sub, 0, 10)]
     response = (s["round"][st.KIND] == 1) | (s["round"][st.KIND] == 2)
+    if variant is PRISM_3P:
+        response |= s["round"][st.KIND] == 4
+    roles = jnp.asarray([0, 2, 2, 2, 3, 3, 1, 4, 5, 8, 6, 7] if variant is PRISM_3P else st.ACTION_ROLES)
     pass_action = jnp.argmax((kind == 9) & valid)
     base = jnp.where(response & (kind != 9), pass_action, -1)
     # RIICHI's BASE keeps tsumogiri and red selection, unlike twin identity.
@@ -125,7 +133,7 @@ def layout(s, transitions):
             jnp.zeros(n, jnp.int32),
             first[representative],
             counts,
-            jnp.asarray(st.ACTION_ROLES)[jnp.maximum(kind, 0)],
+            roles[jnp.maximum(kind, 0)],
             base,
             representative,
         ],
@@ -142,7 +150,7 @@ def layout(s, transitions):
     )
 
 
-def prior(s, columns, shanten, ukeire):
+def prior(s, columns, shanten, ukeire, *, variant=V760):
     kind = s["legal"][:, 0]
     valid = jnp.arange(len(kind)) < s["legal_count"]
     discard = ((kind == 0) | (kind == 6)) & valid
@@ -189,3 +197,18 @@ def prior(s, columns, shanten, ukeire):
 def engine_action(s, chosen):
     """Map the selected legal index back to the engine's opaque action ID."""
     return s["legal"][chosen, 4]
+
+
+def played_index(s, chosen, *, variant=V760):
+    """Released 3P TwinDiscard.TSUMOGIRI conversion, after raw greedy selection."""
+    if require_variant(variant) is not PRISM_3P:
+        return chosen
+    legal = s['legal']
+    action = legal[chosen]
+    red = (legal[:, 2] == 2) | (legal[:, 2] == 4)
+    chosen_red = (action[2] == 2) | (action[2] == 4)
+    twins = ((legal[:, 0] == action[0]) & (legal[:, 1] == action[1]) &
+             (red == chosen_red) & ((legal[:, 2] == 3) | (legal[:, 2] == 4)) &
+             (jnp.arange(len(legal)) < s['legal_count']))
+    discard = (action[0] == 0) | (action[0] == 6)
+    return jnp.where(discard & jnp.any(twins), jnp.argmax(twins), chosen)

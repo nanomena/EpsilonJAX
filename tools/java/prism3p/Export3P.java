@@ -60,7 +60,7 @@ public final class Export3P {
     System.out.println("Exported " + decisions.size() + " constructed decisions; kinds=" + kinds + ", roles=" + roles);
   }
 
-  private static Map<String, Object> schema() {
+  static Map<String, Object> schema() {
     Map<String, Object> result = new LinkedHashMap<>();
     FieldPack.Packs packs = FieldPack.of(FORMAT);
     String[] names = {"ROUND", "SEAT", "TILE", "EVENT", "TRANSITION"};
@@ -79,6 +79,10 @@ public final class Export3P {
 
   private static void dump(Path file, List<Constructed3P.Decision> decisions,
       FrozenNetwork network, PrismNetwork bf16) throws Exception {
+    dump(file, decisions, network, bf16, false);
+  }
+  static void dump(Path file, List<Constructed3P.Decision> decisions,
+      FrozenNetwork network, PrismNetwork bf16, boolean state) throws Exception {
     int rows = decisions.size();
     var host = HostInputs.allocate(FORMAT, new BatchPlan.Capacity(rows,
         Math.max(Limits.MAX_EVENT_TOKENS, rows * 96),
@@ -89,6 +93,7 @@ public final class Export3P {
     var writer = FORMAT.writer();
     for (int r = 0; r < rows; r++) writer.write(decisions.get(r).observation(), host, r);
     try (NDManager scope = network.newScope(); var mode = network.inference(); Npz npz = new Npz(file)) {
+      if(state)StateExport3P.write(npz,scope,decisions);
       NetworkInputs inputs = NetworkInputs.of(scope, network.newUploads(), host.input());
       BatchIndex index = inputs.index(Pass.inference(Precision.FLOAT32));
       for (Tensor t : Tensor.values()) {
@@ -153,13 +158,14 @@ public final class Export3P {
       provenance.put("headSchema", TargetSchema.of(TENHOU_3P).fingerprint());
       provenance.put("precision", "CPU FLOAT32 / BFLOAT16 eager");
       provenance.put("java", System.getProperty("java.runtime.version"));
+      if(state)provenance.put("state_schema", 2);
       provenance.put("decisions", origins);
       byte[] bytes = JSON.toJson(provenance).getBytes(StandardCharsets.UTF_8);
       npz.write("PROVENANCE", "|u1", new long[]{bytes.length}, bytes);
     }
     System.out.println(file + " rows=" + rows);
   }
-  private static String sha(Path p) throws Exception {
+  static String sha(Path p) throws Exception {
     return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(p)));
   }
   /** Minimal NPY v1 writer inside a standard ZIP, including raw HostBatch bytes. */

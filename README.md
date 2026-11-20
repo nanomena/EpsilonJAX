@@ -6,7 +6,10 @@ The standalone policy implements game-state features and inference for the relea
 
 The separate [3P stage 1 port](notes/prism-3p-stage1.md) adds explicit v413
 weights and packed-input model inference. Its Java export and numerical
-qualification must run on a Linux node; 3P game-state features are a later stage.
+qualification must run on a Linux node. The [3P stage 2 implementation](notes/prism-3p-stage2.md)
+adds the [version-2 state boundary](notes/state-schema-3p.md), restricted-man
+resource, rules, features and tokenizer. Stage 2 numerical acceptance is pending
+the documented node run; the existing stage 1 receipt remains separate.
 
 ## Install and run
 

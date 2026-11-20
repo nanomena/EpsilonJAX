@@ -15,6 +15,7 @@ import jax.numpy as jnp
 import numpy as np
 
 from .shape import load_tables, POWERS, ORPHANS
+from .variants import V760, PRISM_3P, require_variant
 
 
 @lru_cache(maxsize=1)
@@ -84,7 +85,7 @@ def normal_base(han, fu):
     )
 
 
-@jax.jit
+@partial(jax.jit, static_argnames=('variant',))
 @partial(jax.named_call, name='epsilon_scoring')
 def score_completed(
     counts,
@@ -100,14 +101,23 @@ def score_completed(
     source=0,
     first_draw=False,
     tables=None,
+    nuki=0,
+    ura_dora=None,
+    variant=V760,
 ):
     """Score 14 effective tiles. source: normal=0, rinshan=1, chankan=2, last=3.
 
     Owned red is a three-element bool array including fixed melds. The red
     winning-tile variant adds one red to the plain result. Callers mask it unless
-    that five is unseen. No ura dora, search, or host callbacks are used.
+    that five is unseen. Observation scoring uses visible indicators; 3P
+    standalone callers may supply ura_dora multiplicities for declared stances.
+    There is no search or host callback.
     """
     c = jnp.asarray(counts, jnp.int32)
+    variant = require_variant(variant)
+    if tables is None and variant is PRISM_3P:
+        from .shape3p import shared_tables as sanma_tables
+        tables = sanma_tables()[1]
     t = (*load_tables()[6:10], *_patterns()) if tables is None else tables
     codes = (c[:27].reshape(3, 9) * jnp.asarray(POWERS)).sum(-1)
     honor = (c[27:] * jnp.asarray(POWERS[:7])).sum()
@@ -332,7 +342,12 @@ def score_completed(
     fu = jnp.where(pinfu, jnp.where(is_tsumo, 20, 30), fu)
     fu = broadcast(jnp.where(special_b, 25, fu))
     visible_dora = jnp.sum(full * dora) + jnp.sum(owned_red)
+    if variant is PRISM_3P:
+        visible_dora += nuki * (1 + dora[30])
     han = yaku_han[:, :, :, :, None] + visible_dora + jnp.arange(2)
+    if variant is PRISM_3P and ura_dora is not None:
+        ura = jnp.sum(full * ura_dora) + nuki * ura_dora[30]
+        han += (declared != 0)[..., None] * ura
     yakuman = jnp.broadcast_to(yakuman[:, :, :, :, None], han.shape)
     fu = jnp.broadcast_to(fu[:, :, :, :, None], han.shape)
     han = jnp.where(yakuman > 0, 0, han)
