@@ -203,7 +203,8 @@ def played_index(s, chosen, *, variant=V760):
     """Released 3P TwinDiscard.TSUMOGIRI conversion, after raw greedy selection."""
     if require_variant(variant) is not PRISM_3P:
         return chosen
-    legal = s['legal']
+    # A closed-over host state still needs device indexing when chosen is traced.
+    legal = jnp.asarray(s['legal'])
     action = legal[chosen]
     red = (legal[:, 2] == 2) | (legal[:, 2] == 4)
     chosen_red = (action[2] == 2) | (action[2] == 4)

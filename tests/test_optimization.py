@@ -107,8 +107,8 @@ def test_transition_buckets_cover_boundaries_and_mask_the_batch_maximum():
 def test_adaptive_batch_switch_executes_smallest_fitting_bucket(monkeypatch):
     from epsilonjax import policy
     traces=[]
-    monkeypatch.setattr(policy,'transition_count',lambda state:state['count'])
-    def fixed(params,state,*,transitions,bf16):
+    monkeypatch.setattr(policy,'transition_count',lambda state,*,variant:state['count'])
+    def fixed(params,state,*,transitions,bf16,variant):
         traces.append(transitions)
         return policy.Decision(jnp.full(2,transitions,jnp.float32),jnp.int32(0),state['tag'],state['count'],jnp.int32(transitions))
     monkeypatch.setattr(policy,'decide',fixed)

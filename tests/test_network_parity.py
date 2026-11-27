@@ -60,7 +60,12 @@ def test_static_buckets_vmap_and_bf16(params):
         assert np.all(np.asarray(output.scores)[~batch['ACTION_MASK']] == 0)
         one = jax.tree.map(lambda value: value[0], batch)
         eager = forward_one(params, one)
-        np.testing.assert_allclose(eager.scores, output.scores[0], atol=1e-6, rtol=0)
+        # Eager/JIT-vmap fusion and FP32 reduction order can differ by a few ulps.
+        # Budget 4*eps relative (4-8 ulps): at |s|=7.89, one ulp is 2**-21,
+        # so the relative allowance is 3.76e-6, covering the 1.9e-6 CPU delta.
+        # Retain the absolute floor for scores near zero.
+        np.testing.assert_allclose(eager.scores, output.scores[0], atol=1e-6,
+                                   rtol=4 * np.finfo(np.float32).eps)
         assert eager.chosen == output.chosen[0]
         bf16 = COMPILED(params, batch, bf16=True)
         assert bf16.scores.dtype == np.float32
